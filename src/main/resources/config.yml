@@ -1,0 +1,160 @@
+# AntiBaritone configuration
+# config-version is managed by the plugin. Do not change it manually.
+config-version: 1
+
+# Master switch. When false no packet is recorded and no detector runs.
+enabled: true
+
+# How packet capture is turned into evidence.
+evaluation:
+  # Detectors run every N server ticks. 2 = 10 times per second, which is enough
+  # because every detector works on the full sample history.
+  interval-ticks: 2
+  # Soft main-thread budget for one evaluation pass over all online players.
+  # When the budget is exceeded the remaining players are handled next tick.
+  budget-millis: 2
+  # Detectors pause while the server is below this TPS: packet timing becomes
+  # meaningless and every cadence-style signal would be distorted.
+  min-tps: 18.0
+  # Players above this ping are judged with high-precision detectors disabled.
+  # Set to 0 to disable the guard.
+  max-ping-millis: 250
+  # No judgement is made for this long after join, respawn, world change or a
+  # server-side teleport.
+  warmup-millis: 2000
+  # Game modes that are never judged.
+  skip-gamemodes:
+    - CREATIVE
+    - SPECTATOR
+  # Players riding a vehicle, gliding, swimming or dead are not judged: their
+  # eye position and movement do not follow the walking model.
+  skip-vehicles: true
+  skip-gliding: true
+  skip-swimming: true
+  skip-dead: true
+  # Bedrock (Geyser/Floodgate) clients produce rotations that are not quantised
+  # by a Java mouse. They are excluded from every detector.
+  ignore-bedrock: true
+  # Creative flight is not walking; ignore players that are flying in creative.
+  ignore-creative-flight: false
+
+# Detection families. Each family is independent: it only emits a strike when its
+# own complete condition is met, and several families must agree before an alert
+# is produced (see scoring.min-families).
+families:
+  # Aim at the exact 3D centre of a mined block. Baritone's reachableCenter().
+  block-aim:
+    enabled: true
+    weight: 1.5
+    # Base angular tolerances. They are widened by a fraction of the estimated
+    # mouse step (step-factor) so low-sensitivity players are not penalised.
+    yaw-tolerance-deg: 1.35
+    pitch-tolerance-deg: 0.20
+    step-factor: 1.0
+    min-distance: 1.0
+    max-distance: 5.5
+    window-millis: 60000
+    # Distinct block centres that must be hit precisely before a strike.
+    required-targets: 4
+    max-targets: 48
+    # Accept a target only when the previous look was either already on the
+    # centre (held aim) or at least snap-previous-error-deg away (snap).
+    require-snap: true
+    snap-previous-error-deg: 2.0
+
+  # Crosshair hit vector on a placed block. Baritone places against horizontal
+  # faces at local y = 0.25 (or 0.75), never at the face centre a human uses.
+  placement-aim:
+    enabled: true
+    weight: 1.5
+    cursor-tolerance: 0.06
+    yaw-tolerance-deg: 1.35
+    pitch-tolerance-deg: 0.20
+    step-factor: 1.0
+    window-millis: 60000
+    required-targets: 4
+    max-targets: 48
+
+  # Baritone's traverse preparation breaks the two blocks in front while
+  # sprinting and holds pitch at exactly 26 degrees with an actively tracked yaw.
+  traverse-pitch:
+    enabled: true
+    weight: 1.5
+    target-pitch-deg: 26.0
+    pitch-tolerance-deg: 0.75
+    min-yaw-movement-deg: 2.5
+    min-samples: 5
+    max-pitch-spread-deg: 0.30
+    window-millis: 60000
+    required-targets: 3
+    max-targets: 24
+
+  # Baritone nudges the pitch towards [-20, 10] by one degree per tick when the
+  # current look target does not care about pitch. Supporting evidence only.
+  pitch-leveling:
+    enabled: true
+    weight: 0.5
+    min-consecutive-ticks: 8
+    band-min: -20.0
+    band-max: 10.0
+    tolerance-deg: 0.35
+    cooldown-millis: 15000
+
+  # Movement whose world-space heading is quantised to the 45-degree path grid. Baritone's
+  # eight-connected path and discrete input produce this; a human camera does not.
+  heading-grid:
+    enabled: true
+    weight: 1.0
+    min-ticks: 60
+    min-ratio: 0.72
+    heading-tolerance-deg: 0.6
+    min-heading-bins: 3
+    min-moving-distance: 8.0
+    cooldown-millis: 15000
+
+  # Walking whose velocity vector passes through block centres while turning.
+  # Baritone recomputes its heading to the centre of the next path node every
+  # tick; a human holding a key keeps a constant heading instead.
+  path-aim:
+    enabled: true
+    weight: 1.5
+    min-ticks: 60
+    min-moving-distance: 8.0
+    max-center-distance: 0.12
+    max-look-distance: 6.0
+    min-targets: 3
+    min-ratio: 0.85
+    min-heading-bins: 3
+    cooldown-millis: 15000
+    window-millis: 60000
+
+# How independent strikes become an alert.
+scoring:
+  # Weighted score needed for an alert.
+  alert-threshold: 2.0
+  # Minimum number of distinct families in the window.
+  min-families: 2
+  # At least one of these must have struck before an alert is produced.
+  high-confidence-families:
+    - block-aim
+    - placement-aim
+    - traverse-pitch
+    - path-aim
+  window-seconds: 90
+  decay-per-second: 0.005
+  alert-cooldown-seconds: 120
+  punish:
+    enabled: false
+    threshold: 12.0
+    command: "kick %player% [AntiBaritone] Automation detected"
+
+alerts:
+  enabled: true
+  permission: antibaritone.alerts
+  console: true
+
+debug:
+  # Start a JSONL capture for every player that joins. Used for calibration;
+  # keep it off in production.
+  record-on-join: false
+  max-record-seconds: 600

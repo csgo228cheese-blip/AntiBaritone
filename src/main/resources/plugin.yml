@@ -1,0 +1,27 @@
+name: AntiBaritone
+version: '${project.version}'
+main: dev.serverdev.antibaritone.AntiBaritonePlugin
+api-version: '1.21'
+authors: [ServerDev]
+description: Packet-level Baritone and pathfinding-automation detection (AntiBaritone module of the ServerDev stack)
+load: POSTWORLD
+softdepend: [PacketEvents, AntiCore, floodgate]
+commands:
+  antibaritone:
+    description: AntiBaritone administration
+    usage: /antibaritone <status|stats|reload|record|reset|check>
+    aliases: [ab, antibar]
+    permission: antibaritone.admin
+permissions:
+  antibaritone.admin:
+    description: Access to /antibaritone
+    default: op
+  antibaritone.alerts:
+    description: Receive AntiBaritone alerts
+    default: op
+  antibaritone.bypass:
+    description: Player is never judged
+    default: false
+  antibaritone.record:
+    description: Start and stop packet captures
+    default: op

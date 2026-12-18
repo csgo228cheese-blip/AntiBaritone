@@ -1,0 +1,8 @@
+target/
+*.iml
+.idea/
+logs/
+*.log
+run/
+*.jar
+*.zip
