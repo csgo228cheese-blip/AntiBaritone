@@ -31,6 +31,9 @@ class AlertPolicyTest {
         assertTrue(decision.alert());
         assertEquals(2, decision.families());
         assertEquals("4 precise mining targets", decision.detail());
+        assertEquals(2, decision.strikes().size());
+        assertTrue(decision.strikes().stream().anyMatch(strike -> strike.family().equals("block-aim")));
+        assertTrue(decision.strikes().stream().anyMatch(strike -> strike.family().equals("pitch-leveling")));
     }
 
     @Test

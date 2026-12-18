@@ -64,6 +64,23 @@ class ConfigLoaderTest {
     }
 
     @Test
+    void integrationDefaultsAndOverrides() {
+        AntiBaritoneConfig defaults = AntiBaritoneConfig.defaults();
+        assertTrue(defaults.integrations().grim().enabled());
+        assertFalse(defaults.integrations().grim().suppressNativeAlerts());
+
+        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader("""
+                integrations:
+                  grim:
+                    enabled: false
+                    suppress-native-alerts: false
+                """));
+        AntiBaritoneConfig config = ConfigLoader.load(yaml);
+        assertFalse(config.integrations().grim().enabled());
+        assertFalse(config.integrations().grim().suppressNativeAlerts());
+    }
+
+    @Test
     void bundledConfigParsesAndMatchesTheDefaults() {
         try (var stream = getClass().getResourceAsStream("/config.yml")) {
             YamlConfiguration yaml = YamlConfiguration.loadConfiguration(

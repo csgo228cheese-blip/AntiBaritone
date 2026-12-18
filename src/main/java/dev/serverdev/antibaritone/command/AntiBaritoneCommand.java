@@ -63,7 +63,8 @@ public final class AntiBaritoneCommand implements CommandExecutor, TabCompleter 
                 "%punishes%", Long.toString(stats.punishes()),
                 "%micros%", Long.toString(stats.averageMicros()),
                 "%tps%", String.format(Locale.ROOT, "%.1f", plugin.engine().currentTps()),
-                "%mspt%", String.format(Locale.ROOT, "%.2f", Bukkit.getServer().getAverageTickTime()))));
+                "%mspt%", String.format(Locale.ROOT, "%.2f", Bukkit.getServer().getAverageTickTime()),
+                "%grim%", plugin.grim().status(plugin.config()))));
     }
 
     private void stats(CommandSender sender, String[] args) {

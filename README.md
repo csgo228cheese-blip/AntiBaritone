@@ -3,11 +3,12 @@
 Packet-level **Baritone / pathfinding-automation detection** for Paper 1.21.11 (Java 21, PacketEvents 2.15.0).
 AntiBaritone is the automation-detection module of the ServerDev "Anti" stack: it reads the player
 packet stream, recognises the geometry that Baritone (upstream and the Meteor fork) produces, and reports
-it through chat/console with an evidence score. It never cancels packets and never modifies the world.
+it through chat/console with an evidence score, or forwards it to GrimAC when that build exposes the
+external-check API. It never cancels packets and never modifies the world.
 
 ```
-mvn clean package            # unit tests + jar -> target/AntiBaritone-1.0.0.jar
-cp target/AntiBaritone-1.0.0.jar <server>/plugins/   # PacketEvents plugin also required
+mvn clean package            # unit tests + jar -> target/AntiBaritone-1.1.0.jar
+cp target/AntiBaritone-1.1.0.jar <server>/plugins/   # PacketEvents plugin also required
 ```
 
 ## Why these signals
@@ -57,11 +58,12 @@ functions they come from, and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for
 
 * Paper 1.21.11 (or a compatible fork), Java 21
 * [PacketEvents](https://github.com/retrooper/packetevents) 2.15.0 in `plugins/`
+* Optional: a GrimAC build with the external-check API (ServerDev fork) for alert forwarding
 * Optional: Floodgate/Geyser (Bedrock players are excluded when present), AntiCore (no dependency)
 
 ## Install
 
-1. Put `packetevents-spigot-2.15.0.jar` and `AntiBaritone-1.0.0.jar` in `plugins/`.
+1. Put `packetevents-spigot-2.15.0.jar` and `AntiBaritone-1.1.0.jar` in `plugins/`.
 2. Restart the server. `plugins/AntiBaritone/config.yml` and `messages.yml` are created.
 3. Give staff `antibaritone.alerts`; the console receives alerts by default.
 
@@ -89,13 +91,31 @@ functions they come from, and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for
 | `scoring.decay-per-second` | 0.002 | score decay |
 | `scoring.punish.enabled` | false | opt-in punishment |
 | `alerts.permission` | `antibaritone.alerts` | who receives alerts |
+| `integrations.grim.enabled` | true | forward alerts to GrimAC when its external-check API is present |
+| `integrations.grim.suppress-native-alerts` | false | let GrimAC own alerts/punishments after flags are accepted |
 | `debug.record-on-join` | false | JSONL capture for calibration |
+
+## GrimAC integration
+
+AntiBaritone can forward its alerts to [GrimAC](https://github.com/GrimAnticheat/Grim) when the running
+GrimAC build exposes the external-check API (the ServerDev GrimAC fork). The alerts are registered as the
+`antibaritone` check (`AntiBaritone`); one alert records one violation whose verbose text names every
+contributing family and its evidence, with the score and family count. GrimAC then owns alerts, violation
+levels, history and punishment commands. See [`docs/GRIM.md`](docs/GRIM.md) for the contract and
+punishment examples.
+
+`integrations.grim.suppress-native-alerts` defaults to `false`: native AntiBaritone alerts stay visible
+until GrimAC is configured. Set it to `true` after adding a group (for example `checks: [AntiBaritone]`)
+with an `[alert]` command in GrimAC's `punishments.yml`; the plugin then stops sending its own alert and
+skips `scoring.punish` for accepted flags. Without the external-check API the integration is skipped with
+one informational log line and detection is unchanged. `/antibaritone status` reports
+`GrimAC active|unavailable|disabled`.
 
 ## Commands and permissions
 
 | Command | Permission | Purpose |
 |---|---|---|
-| `/antibaritone status` | `antibaritone.admin` | sessions, evaluations, alerts, punishes, average evaluation time |
+| `/antibaritone status` | `antibaritone.admin` | sessions, evaluations, alerts, punishes, average evaluation time, TPS, MSPT, GrimAC state |
 | `/antibaritone stats [player]` | `antibaritone.admin` | score, strikes, families, ping, estimated mouse step |
 | `/antibaritone check <player>` | `antibaritone.admin` | per-family strikes and counters |
 | `/antibaritone record <player\|all> [seconds]` | `antibaritone.record` | toggle a JSONL packet capture |
@@ -139,6 +159,7 @@ the budget is exceeded.
 * AntiBaritone reports **automation**, not a specific client: aim-assist mods, macros and other
   pathfinders can trigger the same geometry. Alerts include the evidence detail so staff can judge.
 * No packet is cancelled: the module is detection-only by design.
+* Alert forwarding requires the ServerDev GrimAC build; stock GrimAC is detected and skipped.
 
 ## Related modules
 
@@ -151,7 +172,8 @@ runtime with them; it does not require AntiCore and does not touch the chunk pip
 
 ## Tests
 
-`mvn test` runs 57 unit and regression tests, including the module tests in `src/test/java` and seven
+`mvn test` runs 69 unit and regression tests, including the module tests in `src/test/java`, the
+GrimAC bridge tests (stub API) and seven
 replays of captured traffic (`src/test/resources/records`): a real Baritone `#goto` session, four
 real Baritone sessions with tuned settings (`freeLook=false`, `antiCheatCompatibility=false`,
 `randomLooking=4/randomLooking113=10`, and zero jitter with `legitMine`), a real vanilla session and a

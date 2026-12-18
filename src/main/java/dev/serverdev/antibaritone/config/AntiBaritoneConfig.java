@@ -13,6 +13,7 @@ public record AntiBaritoneConfig(
         Families families,
         Scoring scoring,
         Alerts alerts,
+        Integrations integrations,
         Debug debug
 ) {
 
@@ -155,6 +156,17 @@ public record AntiBaritoneConfig(
     ) {
     }
 
+    public record Integrations(
+            Grim grim
+    ) {
+    }
+
+    public record Grim(
+            boolean enabled,
+            boolean suppressNativeAlerts
+    ) {
+    }
+
     public record Debug(
             boolean recordOnJoin,
             int maxRecordSeconds
@@ -179,6 +191,7 @@ public record AntiBaritoneConfig(
                 new Scoring(1.75, 2, List.of("block-aim", "placement-aim", "traverse-pitch", "path-aim"),
                         90L, 0.002, 120L, false, 12.0, "kick %player% [AntiBaritone] Automation detected"),
                 new Alerts(true, "antibaritone.alerts", true),
+                new Integrations(new Grim(true, false)),
                 new Debug(false, 600)
         );
     }

@@ -15,6 +15,7 @@ import dev.serverdev.antibaritone.detect.family.TraversePitchFamily;
 import dev.serverdev.antibaritone.eval.Assessment;
 import dev.serverdev.antibaritone.eval.EvaluationEngine;
 import dev.serverdev.antibaritone.integration.BedrockDetector;
+import dev.serverdev.antibaritone.integration.GrimIntegration;
 import dev.serverdev.antibaritone.listener.PlayerListener;
 import dev.serverdev.antibaritone.packet.CaptureListener;
 import dev.serverdev.antibaritone.record.Recorder;
@@ -46,6 +47,7 @@ public final class AntiBaritonePlugin extends JavaPlugin {
     private Recorder recorder;
     private EvaluationEngine engine;
     private BedrockDetector bedrockDetector;
+    private GrimIntegration grim;
     private CaptureListener captureListener;
     private volatile int tick;
 
@@ -57,6 +59,8 @@ public final class AntiBaritonePlugin extends JavaPlugin {
         recorder = new Recorder(getDataFolder().toPath().resolve("records"));
         recorder.start();
         bedrockDetector = new BedrockDetector();
+        grim = new GrimIntegration(this);
+        getServer().getPluginManager().registerEvents(grim, this);
         engine = new EvaluationEngine(this);
 
         try {
@@ -76,8 +80,10 @@ public final class AntiBaritonePlugin extends JavaPlugin {
             getCommand("antibaritone").setTabCompleter(command);
         }
         getServer().getScheduler().runTaskTimer(this, this::onServerTick, 1L, 1L);
+        grim.reload(config.get());
         getLogger().info("AntiBaritone " + getPluginMeta().getVersion() + " enabled: " + families.size()
-                + " detection families, alert threshold " + config.get().scoring().alertThreshold());
+                + " detection families, alert threshold " + config.get().scoring().alertThreshold()
+                + ", GrimAC " + grim.status(config.get()));
     }
 
     @Override
@@ -89,6 +95,9 @@ public final class AntiBaritonePlugin extends JavaPlugin {
             } catch (Throwable ignored) {
                 // PacketEvents may already be shutting down.
             }
+        }
+        if (grim != null) {
+            grim.shutdown();
         }
         if (recorder != null) {
             recorder.shutdown();
@@ -113,6 +122,7 @@ public final class AntiBaritonePlugin extends JavaPlugin {
         reloadConfig();
         config.set(ConfigLoader.load(getConfig()));
         messages.reload();
+        grim.reload(config.get());
         long now = System.nanoTime();
         for (Session session : sessions.all()) {
             session.resetDetectors();
@@ -142,6 +152,10 @@ public final class AntiBaritonePlugin extends JavaPlugin {
 
     public BedrockDetector bedrockDetector() {
         return bedrockDetector;
+    }
+
+    public GrimIntegration grim() {
+        return grim;
     }
 
     public List<Family> families() {

@@ -24,7 +24,7 @@ BlockPlaceEvent (Bukkit)           -> Session placement queue (against/placed/ro
 | `...math` | Angles, ray/point geometry, mouse-step estimation |
 | `...eval` | Evidence assessment, scoring/alert policy, engine loop |
 | `...record` | Optional JSONL capture for calibration and replay |
-| `...command`, `...text`, `...integration` | Admin command, MiniMessage messages, Bedrock detection |
+| `...command`, `...text`, `...integration` | Admin command, MiniMessage messages, Bedrock detection, optional GrimAC bridge |
 
 ## Threading contract
 
@@ -40,3 +40,12 @@ Each family emits a strike only when its complete condition is met. A session ac
 strikes with linear decay. An alert requires `alert-threshold`, `min-families` distinct families, at
 least one strike from a `high-confidence-families` entry and an expired cooldown. Punishment is off by
 default. Alerts never cancel packets or modify the world.
+
+## GrimAC bridge
+
+`GrimIntegration` registers the aggregate `antibaritone` external check through the running GrimAC
+plug-in class loader (`GrimBridge` is a reflection adapter, so AntiBaritone has no compile-time or
+bundled GrimAC dependency). On an accepted alert it records one violation whose verbose names every
+contributing family; GrimAC then owns the alert text, violation level, history and configured
+punishments. A stock GrimAC without the external-check API is rejected cleanly and native alerts
+continue. See [`GRIM.md`](GRIM.md).

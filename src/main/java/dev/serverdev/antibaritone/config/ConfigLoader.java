@@ -159,6 +159,16 @@ public final class ConfigLoader {
                 boolVal(al, "console", dAl.console())
         );
 
+        AntiBaritoneConfig.Grim dGrim = d.integrations().grim();
+        ConfigurationSection integrations = file.getConfigurationSection("integrations");
+        ConfigurationSection grim = integrations == null ? null : integrations.getConfigurationSection("grim");
+        AntiBaritoneConfig.Integrations integrationConfig = new AntiBaritoneConfig.Integrations(
+                new AntiBaritoneConfig.Grim(
+                        boolVal(grim, "enabled", dGrim.enabled()),
+                        boolVal(grim, "suppress-native-alerts", dGrim.suppressNativeAlerts())
+                )
+        );
+
         AntiBaritoneConfig.Debug dDbg = d.debug();
         ConfigurationSection dbg = file.getConfigurationSection("debug");
         AntiBaritoneConfig.Debug debug = new AntiBaritoneConfig.Debug(
@@ -169,7 +179,7 @@ public final class ConfigLoader {
         return new AntiBaritoneConfig(
                 Math.max(1, file.getInt("config-version", d.configVersion())),
                 file.getBoolean("enabled", d.enabled()),
-                evaluation, families, scoring, alerts, debug);
+                evaluation, families, scoring, alerts, integrationConfig, debug);
     }
 
     private static boolean boolVal(ConfigurationSection s, String key, boolean fallback) {

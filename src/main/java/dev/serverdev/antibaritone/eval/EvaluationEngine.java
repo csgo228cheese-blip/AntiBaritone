@@ -2,6 +2,7 @@ package dev.serverdev.antibaritone.eval;
 
 import dev.serverdev.antibaritone.AntiBaritonePlugin;
 import dev.serverdev.antibaritone.config.AntiBaritoneConfig;
+import dev.serverdev.antibaritone.integration.GrimIntegration;
 import dev.serverdev.antibaritone.detect.EvalContext;
 import dev.serverdev.antibaritone.detect.PlayerView;
 import dev.serverdev.antibaritone.session.Session;
@@ -157,8 +158,11 @@ public final class EvaluationEngine {
         }
         assessment.markAlert(now);
         String score = String.format(java.util.Locale.ROOT, "%.1f", decision.score());
+        GrimIntegration grim = plugin.grim();
+        int forwarded = grim == null ? 0 : grim.forward(session, decision);
+        boolean grimHandled = forwarded > 0 && config.integrations().grim().suppressNativeAlerts();
 
-        if (config.alerts().enabled()) {
+        if (config.alerts().enabled() && !grimHandled) {
             Component message = plugin.messages().get("alert", Map.of(
                     "%player%", session.name(),
                     "%detail%", decision.detail(),
@@ -175,7 +179,8 @@ public final class EvaluationEngine {
         }
         alerts.incrementAndGet();
 
-        if (config.scoring().punishEnabled() && assessment.score() >= config.scoring().punishThreshold()) {
+        if (!grimHandled && config.scoring().punishEnabled()
+                && assessment.score() >= config.scoring().punishThreshold()) {
             String command = config.scoring().punishCommand().replace("%player%", session.name());
             Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command);
             punishes.incrementAndGet();

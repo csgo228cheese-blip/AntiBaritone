@@ -2,6 +2,8 @@ package dev.serverdev.antibaritone.eval;
 
 import dev.serverdev.antibaritone.config.AntiBaritoneConfig;
 
+import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -10,7 +12,8 @@ import java.util.Map;
  */
 public final class AlertPolicy {
 
-    public record Decision(boolean alert, String detail, int families, double score) {
+    public record Decision(boolean alert, String detail, int families, double score,
+                           List<Assessment.Strike> strikes) {
     }
 
     private AlertPolicy() {
@@ -21,22 +24,25 @@ public final class AlertPolicy {
         int families = assessment.pruneAndCountFamilies(nowNano, window);
         double score = assessment.score();
         if (score < config.scoring().alertThreshold() || families < config.scoring().minFamilies()) {
-            return new Decision(false, "", families, score);
+            return new Decision(false, "", families, score, List.of());
         }
         Map<String, Assessment.Strike> newest = assessment.newestByFamily(nowNano, window);
         boolean highConfidence = config.scoring().highConfidenceFamilies().stream()
                 .anyMatch(newest::containsKey);
         if (!highConfidence) {
-            return new Decision(false, "", families, score);
+            return new Decision(false, "", families, score, List.of());
         }
         long cooldown = config.scoring().alertCooldownSeconds() * 1_000_000_000L;
         if (assessment.lastAlertNano() > 0L && nowNano - assessment.lastAlertNano() < cooldown) {
-            return new Decision(false, "", families, score);
+            return new Decision(false, "", families, score, List.of());
         }
         Assessment.Strike primary = newest.values().stream()
                 .max(java.util.Comparator.comparingDouble(Assessment.Strike::weight))
                 .orElse(null);
         String detail = primary == null ? "unknown" : primary.detail();
-        return new Decision(true, detail, families, score);
+        List<Assessment.Strike> contributing = newest.values().stream()
+                .sorted(Comparator.comparing(Assessment.Strike::family))
+                .toList();
+        return new Decision(true, detail, families, score, contributing);
     }
 }

@@ -5,7 +5,7 @@ api-version: '1.21'
 authors: [ServerDev]
 description: Packet-level Baritone and pathfinding-automation detection (AntiBaritone module of the ServerDev stack)
 load: POSTWORLD
-softdepend: [PacketEvents, AntiCore, floodgate]
+softdepend: [PacketEvents, AntiCore, floodgate, GrimAC]
 commands:
   antibaritone:
     description: AntiBaritone administration

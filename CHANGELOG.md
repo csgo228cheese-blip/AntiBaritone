@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.0
+
+* Optional GrimAC integration: one `antibaritone` external check, one flag per accepted alert, every
+  contributing family and its evidence in the verbose text, and GrimAC-owned violation levels, history
+  and punishments. Native alerts and `scoring.punish` can be suppressed once
+  GrimAC accepts the flags. A stock GrimAC without the external-check API is detected and skipped with
+  one informational log line; detection is unchanged.
+* `/antibaritone status` now reports `GrimAC active|unavailable|disabled`.
+* 69 tests, including the external-check bridge (registration, partial-failure rollback, flag forwarding,
+  verbose truncation, unsupported API, unregistration).
+
 ## 1.0.0
 
 First release.

@@ -158,6 +158,19 @@ scoring:
     threshold: 12.0
     command: "kick %player% [AntiBaritone] Automation detected"
 
+# Optional integrations. Each one is skipped cleanly when the other plugin is absent.
+integrations:
+  grim:
+    # Forward every AntiBaritone alert to GrimAC as the external check `antibaritone`. Requires a GrimAC
+    # build with the external-check API; without it AntiBaritone keeps its own alerts. Add a group with
+    # `checks: [AntiBaritone]` to GrimAC's punishments.yml to enable punishment commands (the stock
+    # `Misc` group's `Baritone` entry already matches the check for alerts/logs).
+    enabled: true
+    # When GrimAC accepts the flags, do not send AntiBaritone's own chat/console alert or run
+    # scoring.punish: GrimAC owns the alert format and the configured punishments. Set to false to
+    # receive both streams.
+    suppress-native-alerts: false
+
 alerts:
   enabled: true
   permission: antibaritone.alerts
