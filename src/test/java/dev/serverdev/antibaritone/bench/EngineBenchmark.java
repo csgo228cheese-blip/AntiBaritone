@@ -7,6 +7,7 @@ import dev.serverdev.antibaritone.detect.PlayerView;
 import dev.serverdev.antibaritone.detect.family.BlockAimFamily;
 import dev.serverdev.antibaritone.detect.family.HeadingGridFamily;
 import dev.serverdev.antibaritone.detect.family.PathAimFamily;
+import dev.serverdev.antibaritone.detect.family.RotationNoiseFamily;
 import dev.serverdev.antibaritone.detect.family.PitchLevelingFamily;
 import dev.serverdev.antibaritone.detect.family.PlacementAimFamily;
 import dev.serverdev.antibaritone.detect.family.TraversePitchFamily;
@@ -36,7 +37,7 @@ public final class EngineBenchmark {
         List<Session> list = new ArrayList<>(sessions);
         for (int i = 0; i < sessions; i++) {
             List<Family> families = List.of(new BlockAimFamily(), new PlacementAimFamily(),
-                    new TraversePitchFamily(), new PitchLevelingFamily(), new HeadingGridFamily(), new PathAimFamily());
+                    new TraversePitchFamily(), new PitchLevelingFamily(), new HeadingGridFamily(), new RotationNoiseFamily(), new PathAimFamily());
             Session session = new Session(UUID.randomUUID(), "Bench" + i, new Assessment(), families);
             session.markJoined(0L);
             session.onPosition(0.5, -60.0, 0.5, 1_000_000L, 1, true);

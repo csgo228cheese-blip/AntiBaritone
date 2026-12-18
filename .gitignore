@@ -6,3 +6,4 @@ logs/
 run/
 *.jar
 *.zip
+tools/node_modules/

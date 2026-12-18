@@ -2,7 +2,7 @@ alert: "<red>[AntiBaritone]</red> <white>%player%</white> flagged: <yellow>%deta
 usage: "<gray>/antibaritone <status|stats|reload|record|reset|check>"
 no-permission: "<red>You do not have permission to use this command."
 reloaded: "<green>Configuration reloaded: <white>%families%</white> families enabled, alert threshold <white>%threshold%</white>."
-status: "<white>Sessions: <yellow>%sessions%</yellow>, evaluated: <yellow>%evaluated%</yellow>, alerts: <yellow>%alerts%</yellow>, punishes: <yellow>%punishes%</yellow>, avg evaluation: <yellow>%micros%</yellow> us."
+status: "<white>Sessions: <yellow>%sessions%</yellow>, evaluated: <yellow>%evaluated%</yellow>, alerts: <yellow>%alerts%</yellow>, punishes: <yellow>%punishes%</yellow>, avg evaluation: <yellow>%micros%</yellow> us, TPS <yellow>%tps%</yellow>, MSPT <yellow>%mspt%</yellow>."
 player-status: "<white>%player%</white>: score <yellow>%score%</yellow>, strikes <yellow>%strikes%</yellow>, families <yellow>%families%</yellow>, ping <yellow>%ping%</yellow> ms, sensitivity step <yellow>%step%</yellow> deg."
 record-started: "<green>Recording <white>%player%</white> to <gray>%file%</gray> for <white>%seconds%</white> s."
 record-stopped: "<yellow>Recording stopped for <white>%player%</white> (<gray>%file%</gray>)."

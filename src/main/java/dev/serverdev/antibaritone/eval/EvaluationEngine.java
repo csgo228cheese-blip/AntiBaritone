@@ -66,6 +66,7 @@ public final class EvaluationEngine {
             }
             evaluations.incrementAndGet();
             context.set(session, view, config, now);
+            context.setConfined(isConfined(player));
             session.feedSensitivity();
             for (dev.serverdev.antibaritone.detect.Family family : session.families()) {
                 family.evaluate(context);
@@ -84,6 +85,22 @@ public final class EvaluationEngine {
     public double currentTps() {
         double[] tps = Bukkit.getServer().getTPS();
         return tps.length == 0 ? 20.0 : Math.min(20.0, tps[0]);
+    }
+
+    /** A player boxed in on both sides of one axis is walking a one-block corridor. */
+    private static boolean isConfined(Player player) {
+        org.bukkit.Location location = player.getLocation();
+        org.bukkit.World world = location.getWorld();
+        int x = location.getBlockX();
+        int y = location.getBlockY();
+        int z = location.getBlockZ();
+        boolean alongX = solid(world, x + 1, y, z) && solid(world, x - 1, y, z);
+        boolean alongZ = solid(world, x, y, z + 1) && solid(world, x, y, z - 1);
+        return alongX || alongZ;
+    }
+
+    private static boolean solid(org.bukkit.World world, int x, int y, int z) {
+        return world.getBlockAt(x, y, z).getType().isSolid();
     }
 
     private PlayerView view(Session session, Player player, AntiBaritoneConfig config, double tps) {

@@ -62,6 +62,26 @@ class HeadingGridFamilyTest {
     }
 
     @Test
+    void ignoresGridAlignedMovementInsideAOneBlockCorridor() {
+        HeadingGridFamily family = new HeadingGridFamily();
+        Session session = Fixture.session(family);
+        long nano = Fixture.BASE_NANO;
+        int tick = 1;
+        double x = 0.5;
+        double z = 0.5;
+        for (int i = 0; i < 120; i++) {
+            x += (i % 2 == 0) ? 0.2 : 0.0;
+            z += (i % 2 == 0) ? 0.0 : 0.2;
+            session.onPosition(x, -60.0, z, nano, tick++, true);
+            var context = Fixture.context(session, nano);
+            context.setConfined(true);
+            family.evaluate(context);
+            nano += 50_000_000L;
+        }
+        assertEquals(0, session.assessment().strikeCount());
+    }
+
+    @Test
     void ignoresStraightWalkingAlongOneAxis() {
         HeadingGridFamily family = new HeadingGridFamily();
         Session session = Fixture.session(family);

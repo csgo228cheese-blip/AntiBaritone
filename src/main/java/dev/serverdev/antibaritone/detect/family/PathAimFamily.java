@@ -67,6 +67,12 @@ public final class PathAimFamily implements Family {
         if (!cfg.enabled()) {
             return;
         }
+        if (ctx.confined()) {
+            clearWindow();
+            lastPositionSeq = ctx.session().positions().head();
+            hasPrevious = false;
+            return;
+        }
         ensureCapacity(Math.max(16, cfg.minTicks()));
         Session session = ctx.session();
         long head = session.positions().head();

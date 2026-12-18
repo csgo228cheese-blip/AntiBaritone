@@ -1,0 +1,9 @@
+{
+  "name": "antibaritone-tools",
+  "private": true,
+  "description": "QA harnesses for AntiBaritone: legitimate-action suite, synthetic Baritone bot, load and profile generators.",
+  "dependencies": {
+    "mineflayer": "^4.39.1",
+    "vec3": "^0.1.10"
+  }
+}

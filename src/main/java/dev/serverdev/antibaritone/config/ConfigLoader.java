@@ -107,6 +107,17 @@ public final class ConfigLoader {
                 longVal(hg, "cooldown-millis", dHg.cooldownMillis(), 1000, 600_000)
         );
 
+        ConfigurationSection rn = f == null ? null : f.getConfigurationSection("rotation-noise");
+        AntiBaritoneConfig.RotationNoise dRn = dFam.rotationNoise();
+        AntiBaritoneConfig.RotationNoise rotationNoise = new AntiBaritoneConfig.RotationNoise(
+                boolVal(rn, "enabled", dRn.enabled()),
+                doubleVal(rn, "weight", dRn.weight(), 0.0, 100.0),
+                intVal(rn, "min-samples", dRn.minSamples(), 16, 10_000),
+                doubleVal(rn, "min-sd-deg", dRn.minSdDeg(), 0.5, 90.0),
+                doubleVal(rn, "max-lag1-autocorrelation", dRn.maxLag1Autocorrelation(), -1.0, 1.0),
+                longVal(rn, "cooldown-millis", dRn.cooldownMillis(), 1000, 600_000)
+        );
+
         ConfigurationSection pa2 = f == null ? null : f.getConfigurationSection("path-aim");
         AntiBaritoneConfig.PathAim dPath = dFam.pathAim();
         AntiBaritoneConfig.PathAim pathAim = new AntiBaritoneConfig.PathAim(
@@ -124,7 +135,7 @@ public final class ConfigLoader {
         );
 
         AntiBaritoneConfig.Families families = new AntiBaritoneConfig.Families(
-                blockAim, placementAim, traversePitch, pitchLeveling, headingGrid, pathAim);
+                blockAim, placementAim, traversePitch, pitchLeveling, headingGrid, rotationNoise, pathAim);
 
         AntiBaritoneConfig.Scoring dSc = d.scoring();
         ConfigurationSection sc = file.getConfigurationSection("scoring");

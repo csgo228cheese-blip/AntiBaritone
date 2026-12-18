@@ -14,6 +14,7 @@ public final class EvalContext {
     private PlayerView player;
     private AntiBaritoneConfig config;
     private long nowNano;
+    private boolean confined;
 
     private final RotationSample rotation = new RotationSample();
     private final PositionSample position = new PositionSample();
@@ -35,6 +36,19 @@ public final class EvalContext {
 
     public AntiBaritoneConfig config() {
         return config;
+    }
+
+    /**
+     * True when the player is boxed in on two opposite sides (a one-block-wide corridor). Centring on
+     * a block column is then forced by collision, so the movement-geometry families cannot tell the
+     * player apart from a pathfinder and must not judge.
+     */
+    public boolean confined() {
+        return confined;
+    }
+
+    public void setConfined(boolean confined) {
+        this.confined = confined;
     }
 
     public long nowNano() {

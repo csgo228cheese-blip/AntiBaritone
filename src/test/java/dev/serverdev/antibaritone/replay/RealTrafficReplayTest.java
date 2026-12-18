@@ -48,6 +48,34 @@ class RealTrafficReplayTest {
     }
 
     @Test
+    void realBaritoneWithFreeLookDisabledStillAlerts() throws IOException {
+        RecordReplay.Result result = replay("real-baritone-freelook-off.jsonl");
+        assertTrue(result.alertEligible, "freeLook=false must not hide the movement evidence");
+        assertTrue(result.strikes.stream().anyMatch(strike -> strike.family().equals("path-aim")));
+    }
+
+    @Test
+    void realBaritoneWithAntiCheatCompatibilityDisabledStillAlerts() throws IOException {
+        RecordReplay.Result result = replay("real-baritone-anticheat-off.jsonl");
+        assertTrue(result.alertEligible, "antiCheatCompatibility=false must not hide the movement evidence");
+        assertTrue(result.strikes.stream().anyMatch(strike -> strike.family().equals("path-aim")));
+    }
+
+    @Test
+    void realBaritoneWithHighJitterAlertsThroughTheNoiseFamily() throws IOException {
+        RecordReplay.Result result = replay("real-baritone-jitter-high.jsonl");
+        assertTrue(result.alertEligible, "raising randomLooking must not hide the automation");
+        assertTrue(result.strikes.stream().anyMatch(strike -> strike.family().equals("rotation-noise")),
+                "randomLooking113 white noise must be detected: " + result.strikes);
+    }
+
+    @Test
+    void realBaritoneWithZeroJitterAndLegitMineStillAlerts() throws IOException {
+        RecordReplay.Result result = replay("real-baritone-jitter-zero.jsonl");
+        assertTrue(result.alertEligible, "zero jitter plus legitMine must not hide the movement evidence");
+    }
+
+    @Test
     void syntheticMixedSessionCoversMiningAndTraverse() throws IOException {
         RecordReplay.Result result = replay("synthetic-baritone-mixed.jsonl");
         assertTrue(result.strikes.stream().anyMatch(strike -> strike.family().equals("block-aim")),

@@ -65,6 +65,12 @@ public final class HeadingGridFamily implements Family {
         if (!cfg.enabled()) {
             return;
         }
+        if (ctx.confined()) {
+            clearWindow();
+            lastPositionSeq = ctx.session().positions().head();
+            hasPrevious = false;
+            return;
+        }
         ensureCapacity(Math.max(16, cfg.minTicks()));
         long head = ctx.session().positions().head();
         if (lastPositionSeq < 0L) {

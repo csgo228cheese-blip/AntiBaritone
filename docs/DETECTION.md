@@ -77,8 +77,17 @@ only hits centres by coincidence and does not re-aim after a turn.
 The detector samples every moving position packet, measures the perpendicular distance from the
 velocity line to nearby block centres (≤ 0.12 blocks, 0.05–6 blocks ahead) and keeps a rolling window of
 60 moving ticks. It fires when at least 85% of the window is aimed at a centre, at least 3 distinct
-centres and 8 blocks of travel are covered, and the heading spans at least 3 of the eight 45° bins —
-the last condition excludes ordinary straight tunnel walking.
+centres and 8 blocks of travel are covered, and the heading spans at least 2 of the eight 45° bins.
+A player boxed in on both sides of one axis (one-block corridor) is skipped for this family.
+
+## `rotation-noise` — white-noise aim while moving
+
+Baritone draws an independent `randomLooking`/`randomLooking113` offset every tick. The yaw deltas are
+then differences of independent uniform variables: large amplitude and a clearly negative lag-1
+autocorrelation. A human mouse path is smooth (positive autocorrelation) even when the hand trembles.
+The family samples yaw deltas only while the player is moving, keeps the last 100 deltas and fires when
+the standard deviation is at least 3° and the lag-1 autocorrelation is at most -0.25. Raising the jitter
+to escape the aim families makes this signal stronger.
 
 ## `heading-grid` — movement quantised to the 45-degree path grid
 
@@ -89,19 +98,21 @@ within a fraction of a degree of a 45° multiple. A human camera produces arbitr
 
 The detector measures the world-space heading of every moving position sample and keeps a rolling window
 of 60 moving ticks. It fires when at least 72 % of the window is within 0.6° of a 45° multiple, the
-heading spans at least 3 of the eight 45° bins and the player covered at least 8 blocks. Requiring three
-bins excludes ordinary straight corridor walking. This family uses positions only, so it is independent
-of `randomLooking`, `freeLook` and `antiCheatCompatibility`; together with `path-aim` it keeps a
-rotation-noise-tuned `#goto` detectable.
+heading spans at least 2 of the eight 45° bins and the player covered at least 8 blocks. Two bins exclude
+ordinary straight corridor walking; a player boxed in on both sides of one axis (one-block corridor) is
+skipped altogether because collision forces the centring there. This family uses positions only, so it
+is independent of `randomLooking`, `freeLook` and `antiCheatCompatibility`; together with `path-aim` it
+keeps a rotation-noise-tuned `#goto` detectable.
 
 ## Scoring and guards
 
 * Strike weights: `block-aim 1.5`, `placement-aim 1.5`, `traverse-pitch 1.5`, `path-aim 1.5`,
-  `heading-grid 1.0`, `pitch-leveling 0.5`.
-* Alert gate: score ≥ `alert-threshold` (2.0), ≥ 2 distinct families in `window-seconds` (90),
+  `heading-grid 1.0`, `rotation-noise 1.0`, `pitch-leveling 0.5`.
+* Alert gate: score ≥ `alert-threshold` (1.75), ≥ 2 distinct families in `window-seconds` (90),
   at least one `high-confidence-families` strike, cooldown 120 s.
-* Score decay 0.005/s; family cooldowns 15 s (path-aim, pitch-leveling) so a long task keeps producing
-  evidence while a single coincidence does not.
+* Score decay 0.002/s. The rolling-window families (pitch-leveling, heading-grid, rotation-noise,
+  path-aim) have a 15 s cooldown after a strike; the per-target families (block-aim, placement-aim,
+  traverse-pitch) accumulate distinct targets in a 60 s evidence window.
 * Punishment is off by default.
 * Guards: TPS < 18, ping > 250 ms (timing families), 2 s warmup after join/teleport/respawn/world
   change, creative/spectator, vehicles, gliding, swimming, death, Bedrock clients (Floodgate/Geyser),

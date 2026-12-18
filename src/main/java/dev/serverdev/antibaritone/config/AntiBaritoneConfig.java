@@ -38,6 +38,7 @@ public record AntiBaritoneConfig(
             TraversePitch traversePitch,
             PitchLeveling pitchLeveling,
             HeadingGrid headingGrid,
+            RotationNoise rotationNoise,
             PathAim pathAim
     ) {
     }
@@ -96,6 +97,16 @@ public record AntiBaritoneConfig(
     ) {
     }
 
+
+    public record RotationNoise(
+            boolean enabled,
+            double weight,
+            int minSamples,
+            double minSdDeg,
+            double maxLag1Autocorrelation,
+            long cooldownMillis
+    ) {
+    }
 
     public record HeadingGrid(
             boolean enabled,
@@ -161,11 +172,12 @@ public record AntiBaritoneConfig(
                         new PlacementAim(true, 1.5, 0.06, 1.35, 0.20, 1.0, 60_000L, 4, 48),
                         new TraversePitch(true, 1.5, 26.0, 0.75, 2.5, 5, 0.30, 60_000L, 3, 24),
                         new PitchLeveling(true, 0.5, 8, -20.0, 10.0, 0.35, 15_000L),
-                        new HeadingGrid(true, 1.0, 60, 0.72, 0.6, 3, 8.0, 15_000L),
-                        new PathAim(true, 1.5, 60, 8.0, 0.12, 6.0, 3, 0.85, 3, 60_000L, 15_000L)
+                        new HeadingGrid(true, 1.0, 60, 0.72, 0.6, 2, 8.0, 15_000L),
+                        new RotationNoise(true, 1.0, 100, 3.0, -0.25, 15_000L),
+                        new PathAim(true, 1.5, 60, 8.0, 0.12, 6.0, 3, 0.85, 2, 60_000L, 15_000L)
                 ),
-                new Scoring(2.0, 2, List.of("block-aim", "placement-aim", "traverse-pitch", "path-aim"),
-                        90L, 0.005, 120L, false, 12.0, "kick %player% [AntiBaritone] Automation detected"),
+                new Scoring(1.75, 2, List.of("block-aim", "placement-aim", "traverse-pitch", "path-aim"),
+                        90L, 0.002, 120L, false, 12.0, "kick %player% [AntiBaritone] Automation detected"),
                 new Alerts(true, "antibaritone.alerts", true),
                 new Debug(false, 600)
         );

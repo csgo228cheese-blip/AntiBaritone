@@ -108,8 +108,18 @@ families:
     min-ticks: 60
     min-ratio: 0.72
     heading-tolerance-deg: 0.6
-    min-heading-bins: 3
+    min-heading-bins: 2
     min-moving-distance: 8.0
+    cooldown-millis: 15000
+
+  # Per-tick aim noise with the statistical shape of Baritone's humanisation: large amplitude and a
+  # negative lag-1 autocorrelation while the player is moving. A human mouse path is smooth.
+  rotation-noise:
+    enabled: true
+    weight: 1.0
+    min-samples: 100
+    min-sd-deg: 3.0
+    max-lag1-autocorrelation: -0.25
     cooldown-millis: 15000
 
   # Walking whose velocity vector passes through block centres while turning.
@@ -124,14 +134,14 @@ families:
     max-look-distance: 6.0
     min-targets: 3
     min-ratio: 0.85
-    min-heading-bins: 3
+    min-heading-bins: 2
     cooldown-millis: 15000
     window-millis: 60000
 
 # How independent strikes become an alert.
 scoring:
   # Weighted score needed for an alert.
-  alert-threshold: 2.0
+  alert-threshold: 1.75
   # Minimum number of distinct families in the window.
   min-families: 2
   # At least one of these must have struck before an alert is produced.
@@ -141,7 +151,7 @@ scoring:
     - traverse-pitch
     - path-aim
   window-seconds: 90
-  decay-per-second: 0.005
+  decay-per-second: 0.002
   alert-cooldown-seconds: 120
   punish:
     enabled: false

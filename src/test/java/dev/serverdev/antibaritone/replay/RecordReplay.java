@@ -7,6 +7,7 @@ import dev.serverdev.antibaritone.detect.PlayerView;
 import dev.serverdev.antibaritone.detect.family.BlockAimFamily;
 import dev.serverdev.antibaritone.detect.family.HeadingGridFamily;
 import dev.serverdev.antibaritone.detect.family.PathAimFamily;
+import dev.serverdev.antibaritone.detect.family.RotationNoiseFamily;
 import dev.serverdev.antibaritone.detect.family.PitchLevelingFamily;
 import dev.serverdev.antibaritone.detect.family.PlacementAimFamily;
 import dev.serverdev.antibaritone.detect.family.TraversePitchFamily;
@@ -66,7 +67,7 @@ public final class RecordReplay {
         List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
         List<Family> families = List.of(new BlockAimFamily(), new PlacementAimFamily(),
                 new TraversePitchFamily(), new PitchLevelingFamily(), new HeadingGridFamily(),
-                new PathAimFamily());
+                new RotationNoiseFamily(), new PathAimFamily());
         Session session = new Session(UUID.nameUUIDFromBytes(file.toString().getBytes(StandardCharsets.UTF_8)),
                 "Replay", new Assessment(), new ArrayList<>(families));
         session.markJoined(0L);
@@ -128,8 +129,8 @@ public final class RecordReplay {
         int distinct = session.assessment().pruneAndCountFamilies(now, window);
         boolean high = config.scoring().highConfidenceFamilies().stream()
                 .anyMatch(family -> session.assessment().hasFamilySince(family, now, window));
-        result.alertEligible = result.score >= config.scoring().alertThreshold()
-                && distinct >= config.scoring().minFamilies() && high;
+        result.alertEligible = result.alertEligible || (result.score >= config.scoring().alertThreshold()
+                && distinct >= config.scoring().minFamilies() && high);
         return result;
     }
 
@@ -184,6 +185,13 @@ public final class RecordReplay {
             if (seenStrikes.add(key)) {
                 result.strikes.add(new Strike(tick, strike.family(), strike.weight(), strike.detail()));
             }
+        }
+        // Mirror the live engine: an alert is possible at this exact evaluation, and it resets the
+        // cooldown and halves the score.
+        var decision = dev.serverdev.antibaritone.eval.AlertPolicy.evaluate(config, session.assessment(), nano);
+        if (decision.alert()) {
+            result.alertEligible = true;
+            session.assessment().markAlert(nano);
         }
     }
 
