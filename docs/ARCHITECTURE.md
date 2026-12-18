@@ -20,7 +20,7 @@ BlockPlaceEvent (Bukkit)           -> Session placement queue (against/placed/ro
 | `...packet` | Netty capture (no Bukkit, no allocation-heavy work) |
 | `...listener` | Bukkit lifecycle, placement bridge, teleport/respawn invalidation |
 | `...detect` | Family contract, evaluation context, per-player player view, target window |
-| `...detect.family` | Five independent detectors |
+| `...detect.family` | Seven independent detectors |
 | `...math` | Angles, ray/point geometry, mouse-step estimation |
 | `...eval` | Evidence assessment, scoring/alert policy, engine loop |
 | `...record` | Optional JSONL capture for calibration and replay |
