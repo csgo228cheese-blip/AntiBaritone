@@ -42,7 +42,9 @@ view distance 8, simulation distance 6):
 The first sample after connect is discarded (JIT warm-up and chunk sending). The MSPT growth from idle
 to 10/25 bots is the bots' own load (player entities, movement, chunk sending), not the detector: the
 plugin's share is the average evaluation multiplied by the evaluation rate, about 0.2 ms of a 50 ms tick
-at 25 moving players. The 10-bot and 25-bot runs produced 0 alerts.
+at 25 moving players. The 10-bot and 25-bot runs produced 0 alerts. Raw samples:
+[`measurements/perf-10-bots.csv`](measurements/perf-10-bots.csv) and
+[`measurements/perf-25-bots.csv`](measurements/perf-25-bots.csv).
 
 `/antibaritone status` reports the average evaluation pass measured by the engine itself (`totalNanos /
 evaluations`). The first minute after a cold start is dominated by JIT warm-up (70-160 µs); after
