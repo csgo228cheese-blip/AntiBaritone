@@ -15,6 +15,7 @@ runtime with the visibility modules but does not depend on AntiCore:
 | [AntiESP](https://github.com/csgo228cheese-blip/AntiESP) | Entity visibility |
 | [AntiOre](https://github.com/csgo228cheese-blip/AntiOre) | Ore hiding |
 | **AntiBaritone** (this plugin) | Baritone and pathfinding-automation detection (standalone) |
+| [AntiHide](https://github.com/csgo228cheese-blip/AntiHide) | Client mod and translation-filter detection (standalone) |
 
 ## Requirements
 
