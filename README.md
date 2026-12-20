@@ -1,9 +1,9 @@
 # AntiBaritone
 
-Packet-level **Baritone / pathfinding-automation detection** for **Paper 1.21.11**. AntiBaritone reads
+Packet-level **Baritone / pathfinding-automation detection** for **Paper 1.21.0–26.4.0**. AntiBaritone reads
 the player packet stream, recognises the geometry that Baritone (upstream and the Meteor fork) produces
 and reports it with an evidence score. It never cancels packets and never modifies the world. Alerts can
-optionally be forwarded to GrimAC.
+optionally be forwarded to AntiCheat.
 
 AntiBaritone is the automation-detection module of the ServerDev stack. It shares the PacketEvents
 runtime with the visibility modules but does not depend on AntiCore:
@@ -13,16 +13,20 @@ runtime with the visibility modules but does not depend on AntiCore:
 | [AntiCore](https://github.com/csgo228cheese-blip/AntiCore) | Terrain cache, ray tracing and visibility core |
 | [AntiFreecam](https://github.com/csgo228cheese-blip/AntiFreecam) | Terrain and block visibility |
 | [AntiESP](https://github.com/csgo228cheese-blip/AntiESP) | Entity visibility |
-| [AntiOre](https://github.com/csgo228cheese-blip/AntiOre) | Ore hiding |
+| [AntiXray](https://github.com/csgo228cheese-blip/AntiXray) | Ray-traced ore hiding |
 | **AntiBaritone** (this plugin) | Baritone and pathfinding-automation detection (standalone) |
-| [AntiHide](https://github.com/csgo228cheese-blip/AntiHide) | Client mod and translation-filter detection (standalone) |
+| [AntiScope](https://github.com/csgo228cheese-blip/AntiScope) | Client mod detection, device ids and persistent player statistics (standalone; shares only PacketEvents) |
+| [AntiCheat](https://github.com/csgo228cheese-blip/AntiCheat) | Simulation anticheat with ServerDev detection extensions |
 
 ## Requirements
 
-* Paper 1.21.11 (or a compatible fork)
-* Java 21
-* PacketEvents 2.15.0 (installed as a server plugin)
-* Optional: a GrimAC build with the external-check API for alert forwarding
+* Paper 1.21.0–26.4.0 (or a compatible fork)
+* Java 21 for 1.21.x, Java 25 for 26.x
+* PacketEvents 2.15.1 (installed as a server plugin)
+
+26.4.1 is not supported until PacketEvents 2.15.2 is released. 1.20.x is not supported.
+* Optional: AntiCheat with the external-check API for alert forwarding (the integration also accepts a
+  legacy build whose plugin name is `GrimAC`)
 * Optional: Floodgate/Geyser (Bedrock players are excluded when present)
 
 ## Build
@@ -31,7 +35,7 @@ runtime with the visibility modules but does not depend on AntiCore:
 mvn clean package
 ```
 
-The plugin is written to `target/AntiBaritone-1.1.0.jar`.
+The plugin is written to `target/AntiBaritone-1.2.0.jar`.
 
 ```bash
 mvn test
@@ -41,13 +45,15 @@ mvn test
 
 ## Install
 
-1. Put `packetevents-spigot-2.15.0.jar` and `AntiBaritone-1.1.0.jar` in `plugins/`.
+1. Put `packetevents-spigot-2.15.1.jar` and `AntiBaritone-1.2.0.jar` in `plugins/`.
 2. Restart the server. `plugins/AntiBaritone/config.yml` and `messages.yml` are created on first start.
 3. Give staff `antibaritone.alerts`; the console receives alerts by default.
-4. Optional GrimAC: install the ServerDev build and add a group with `checks: ["AntiBaritone"]` to
-   `plugins/GrimAC/punishments.yml` to enable punishment commands.
+4. Optional AntiCheat: install the ServerDev build and add a group with `checks: ["AntiBaritone"]` to
+   `plugins/AntiCheat/punishments.yml` to enable punishment commands. AntiCheat migrates a legacy
+   `plugins/GrimAC` data folder to `plugins/AntiCheat` automatically on first start; the `/grim` command
+   and `grim.*` permissions are kept.
 
-AntiBaritone does not require AntiCore, GrimAC or Floodgate. PacketEvents is its only required external
+AntiBaritone does not require AntiCore, AntiCheat or Floodgate. PacketEvents is its only required external
 plugin.
 
 ## How it works
@@ -118,18 +124,21 @@ See [`docs/DETECTION.md`](docs/DETECTION.md) for the exact formulas and Baritone
 | `scoring.alert-cooldown-seconds` | 120 | minimum interval between alerts |
 | `scoring.punish.enabled` | false | opt-in punishment |
 | `alerts.permission` | `antibaritone.alerts` | who receives alerts |
-| `integrations.grim.enabled` | true | forward alerts to GrimAC when its external-check API is present |
-| `integrations.grim.suppress-native-alerts` | false | let GrimAC own alerts/punishments after flags are accepted |
+| `integrations.grim.enabled` | true | forward alerts to AntiCheat when its external-check API is present |
+| `integrations.grim.suppress-native-alerts` | false | let AntiCheat own alerts/punishments after flags are accepted |
 | `debug.record-on-join` | false | JSONL capture for calibration |
 
-## GrimAC integration
+## AntiCheat integration
 
-When the ServerDev GrimAC build with `ExternalCheckApi` is installed, AntiBaritone registers one external
-check, `antibaritone` (`AntiBaritone`). Every accepted alert records **one** violation; the verbose text
-names every contributing family and its evidence, with the score and family count. GrimAC then owns the
-alerts, violation level, history and configured punishments.
+AntiCheat is the ServerDev fork of GrimAC 2.0. When AntiCheat with `ExternalCheckApi` is installed,
+AntiBaritone registers one external check, `antibaritone` (`AntiBaritone`). The integration looks up the
+`AntiCheat` plugin first and falls back to the legacy `GrimAC` plugin name, so an older build keeps
+working. Every accepted alert records **one** violation; the verbose text names every contributing family
+and its evidence, with the score and family count. AntiCheat then owns the alerts, violation level,
+history and configured punishments.
 
-Add a group to `plugins/GrimAC/punishments.yml`:
+Add a group to `plugins/AntiCheat/punishments.yml` (a legacy `plugins/GrimAC` data folder is migrated
+automatically by AntiCheat on first start; the `/grim` command and `grim.*` permissions are unchanged):
 
 ```yaml
 Punishments:
@@ -144,25 +153,40 @@ Punishments:
 ```
 
 `integrations.grim.suppress-native-alerts` defaults to `false`, so native AntiBaritone alerts stay
-visible until GrimAC is configured. Set it to `true` after the group is set up; AntiBaritone then stops
-sending its own alert and skips `scoring.punish` for accepted flags. A stock GrimAC without the API is
-detected and skipped with one informational log line; detection and native alerts continue.
-`/antibaritone status` reports `GrimAC active`, `GrimAC unavailable` or `GrimAC disabled`. See
-[`docs/GRIM.md`](docs/GRIM.md) for the contract and punishment details.
+visible until AntiCheat is configured. Set it to `true` after the group is set up; AntiBaritone then stops
+sending its own alert and skips `scoring.punish` for accepted flags. A stock upstream GrimAC without the
+API is detected and skipped with one informational log line; detection and native alerts continue.
+`/antibaritone status` reports an `AntiCheat` state: `AntiCheat active`, `AntiCheat unavailable` or
+`AntiCheat disabled`. See [`docs/GRIM.md`](docs/GRIM.md) for the contract and punishment details.
+
+## Localization and per-world
+
+`language: en_EN|ru_RU` selects `messages.yml` or `messages_ru_RU.yml`;
+`player-locale: true` makes each player see messages in their own Minecraft locale
+(`ru` → Russian, any other → English). Console/non-player senders use `language`.
+`update-check: true` performs one asynchronous GitHub release check on startup and logs
+a warning when a newer release exists; failures are silent at FINE level.
+
+`worlds.<name>: false` disables evaluation in that world; world names are Bukkit names,
+matching vanilla and Multiverse-Core (`/mv list`). Worlds not listed use the global
+settings.
 
 ## Commands and permissions
 
 | Command | Permission | Description |
 |---|---|---|
-| `/antibaritone status` | `antibaritone.admin` | sessions, evaluations, alerts, punishes, evaluation time, TPS, MSPT, GrimAC state |
-| `/antibaritone stats [player]` | `antibaritone.admin` | score, strikes, families, ping, estimated mouse step |
-| `/antibaritone check <player>` | `antibaritone.admin` | per-family strikes and counters |
-| `/antibaritone record <player\|all> [seconds]` | `antibaritone.record` | toggle a JSONL packet capture |
-| `/antibaritone reset <player\|all>` | `antibaritone.admin` | clear detector state |
-| `/antibaritone reload` | `antibaritone.admin` | reload `config.yml`/`messages.yml` |
+| `/antibaritone help` | `antibaritone.command.help` | command list |
+| `/antibaritone status` | `antibaritone.command.status` | sessions, evaluations, alerts, punishes, evaluation time, TPS, MSPT, AntiCheat state |
+| `/antibaritone stats [player]` | `antibaritone.command.stats` | score, strikes, families, ping, estimated mouse step |
+| `/antibaritone check <player>` | `antibaritone.command.check` | per-family strikes and counters |
+| `/antibaritone record <player\|all> [seconds]` | `antibaritone.command.record` (legacy `antibaritone.record`) | toggle a JSONL packet capture |
+| `/antibaritone reset <player\|all>` | `antibaritone.command.reset` | clear detector state |
+| `/antibaritone reload` | `antibaritone.command.reload` | reload `config.yml`/`messages.yml` |
 
-`antibaritone.bypass` (default `false`) lets a player bypass every family. The console receives alerts
-by default; staff need `antibaritone.alerts` for chat alerts.
+`antibaritone.admin` (default `op`) grants every `antibaritone.command.*` node as a child, so a
+LuckPerms group can grant either the whole admin tree or one command. `antibaritone.bypass` (default
+`false`) lets a player bypass every family. The console receives alerts by default; staff need
+`antibaritone.alerts` for chat alerts. Aliases: `/ab`, `/antibar`.
 
 ## Compatibility notes
 
