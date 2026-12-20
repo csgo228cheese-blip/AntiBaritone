@@ -11,12 +11,12 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * Reflection bridge to the GrimAC external-check API.
+ * Reflection bridge to the AntiCheat external-check API.
  *
- * <p>AntiBaritone is a standalone plugin; GrimAC is optional and its classes live in GrimAC's own
+ * <p>AntiBaritone is a standalone plugin; AntiCheat is optional and its classes live in the AntiCheat
  * plugin class loader, so a compile-time dependency would not be visible at runtime and would make the
- * released jar require a specific GrimAC build. The bridge loads the API through the GrimAC plug-in
- * class loader, verifies that the running build really implements {@code ExternalCheckApi}, registers
+ * released jar require a specific AntiCheat build. The bridge loads the API through the AntiCheat
+ * plugin class loader, verifies that the running build really implements {@code ExternalCheckApi}, registers
  * the single {@code antibaritone} check and forwards flags. Every failure is contained: without the API
  * the integration stays inactive and AntiBaritone keeps using its own alerts.</p>
  */
@@ -43,16 +43,16 @@ final class GrimBridge {
     }
 
     /**
-     * Attaches the definition to the running GrimAC instance.
+     * Attaches the definition to the running AntiCheat instance.
      *
-     * @return {@code false} when GrimAC is present but does not expose the external-check API
+     * @return {@code false} when AntiCheat is present but does not expose the external-check API
      * @throws ReflectiveOperationException when the API exists but cannot be used
      */
     boolean activate(GrimCheck check) throws ReflectiveOperationException {
         Class<?> providerClass = Class.forName(PROVIDER_CLASS, true, grimClassLoader);
         Object candidate = providerInstance(providerClass);
         if (candidate == null) {
-            throw new IllegalStateException("GrimAC API is not initialised yet");
+            throw new IllegalStateException("AntiCheat API is not initialised yet");
         }
         Class<?> apiClass = Class.forName(API_CLASS, true, grimClassLoader);
         if (!apiClass.isInstance(candidate)) {
@@ -112,10 +112,10 @@ final class GrimBridge {
         try {
             return Boolean.TRUE.equals(flagMethod.invoke(api, playerId, checkId, payload));
         } catch (InvocationTargetException error) {
-            reportFailure(checkId, "GrimAC rejected the flag", error.getCause());
+            reportFailure(checkId, "the anticheat rejected the flag", error.getCause());
             return false;
         } catch (ReflectiveOperationException | RuntimeException error) {
-            reportFailure(checkId, "GrimAC flag invocation failed", error);
+            reportFailure(checkId, "anticheat flag invocation failed", error);
             return false;
         }
     }

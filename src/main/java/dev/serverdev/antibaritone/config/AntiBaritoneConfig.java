@@ -1,6 +1,7 @@
 package dev.serverdev.antibaritone.config;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * Immutable, validated configuration. Values are read once per reload and published atomically;
@@ -14,8 +15,12 @@ public record AntiBaritoneConfig(
         Scoring scoring,
         Alerts alerts,
         Integrations integrations,
+        Map<String, Boolean> worlds,
         Debug debug
 ) {
+    public boolean worldEnabled(String worldName) {
+        return worlds.getOrDefault(worldName.toLowerCase(java.util.Locale.ROOT), true);
+    }
 
     public record Evaluation(
             int intervalTicks,
@@ -192,6 +197,7 @@ public record AntiBaritoneConfig(
                         90L, 0.002, 120L, false, 12.0, "kick %player% [AntiBaritone] Automation detected"),
                 new Alerts(true, "antibaritone.alerts", true),
                 new Integrations(new Grim(true, false)),
+                Map.of(),
                 new Debug(false, 600)
         );
     }

@@ -105,6 +105,9 @@ public final class EvaluationEngine {
     }
 
     private PlayerView view(Session session, Player player, AntiBaritoneConfig config, double tps) {
+        if (!config.worldEnabled(player.getWorld().getName())) {
+            return null;
+        }
         AntiBaritoneConfig.Evaluation evaluation = config.evaluation();
         if (evaluation.skipDead() && player.isDead()) {
             return null;

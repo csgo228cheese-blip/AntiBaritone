@@ -4,8 +4,10 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /** Reads {@link AntiBaritoneConfig} from a Bukkit configuration, falling back to defaults per key. */
 public final class ConfigLoader {
@@ -176,10 +178,22 @@ public final class ConfigLoader {
                 intVal(dbg, "max-record-seconds", dDbg.maxRecordSeconds(), 5, 7200)
         );
 
+        Map<String, Boolean> worlds = new HashMap<>();
+        ConfigurationSection worldSection = file.getConfigurationSection("worlds");
+        if (worldSection != null) {
+            for (String name : worldSection.getKeys(false)) {
+                ConfigurationSection section = worldSection.getConfigurationSection(name);
+                boolean enabled = section == null
+                        ? worldSection.getBoolean(name, true)
+                        : section.getBoolean("enabled", true);
+                worlds.put(name.toLowerCase(Locale.ROOT), enabled);
+            }
+        }
+
         return new AntiBaritoneConfig(
                 Math.max(1, file.getInt("config-version", d.configVersion())),
                 file.getBoolean("enabled", d.enabled()),
-                evaluation, families, scoring, alerts, integrationConfig, debug);
+                evaluation, families, scoring, alerts, integrationConfig, Map.copyOf(worlds), debug);
     }
 
     private static boolean boolVal(ConfigurationSection s, String key, boolean fallback) {

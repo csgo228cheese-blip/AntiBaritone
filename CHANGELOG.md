@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.2.0
+
+* One jar for **Paper 1.21.0-26.4.0** (Java 21 bytecode; 26.x on Java 25), compiled
+  against the 1.21 API baseline. PacketEvents 2.15.1; 26.4.1 excluded until 2.15.2.
+* LuckPerms-compatible permission tree: `antibaritone.admin` (children),
+  `antibaritone.command.help|status|stats|reload|record|reset|check`, legacy
+  `antibaritone.record`, `antibaritone.bypass`, `antibaritone.alerts`.
+* `/antibaritone help` and per-subcommand permission checks; the command-level
+  `antibaritone.admin` gate was removed so granular nodes work.
+* Support for the renamed **AntiCheat** plugin: the integration resolves the `AntiCheat` plugin first and
+  falls back to the legacy `GrimAC` plugin name, and the enable/disable events honour both names.
+  Compatibility with existing GrimAC-named builds is preserved, and `plugin.yml` now soft-depends on both.
+* The external-check contract is unchanged (`ac.grim.grimac.api.*`, `GrimAPIProvider`,
+  `ExternalCheckApi`). A stock upstream GrimAC without `ExternalCheckApi` is still detected and skipped
+  with one informational log line; detection and native alerts continue without errors.
+* User-facing text now uses the AntiCheat name: integration log lines, the `/antibaritone status` label
+  and the inline `config.yml` documentation. The `/grim` command and `grim.*` permissions are unchanged.
+* Documentation now points at `plugins/AntiCheat/` (AntiCheat migrates a legacy `plugins/GrimAC` data
+  folder automatically on first start).
+
 ## 1.1.0
 
 * Optional GrimAC integration: one `antibaritone` external check, one flag per accepted alert, every

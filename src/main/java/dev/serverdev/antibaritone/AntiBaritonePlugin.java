@@ -83,7 +83,8 @@ public final class AntiBaritonePlugin extends JavaPlugin {
         grim.reload(config.get());
         getLogger().info("AntiBaritone " + getPluginMeta().getVersion() + " enabled: " + families.size()
                 + " detection families, alert threshold " + config.get().scoring().alertThreshold()
-                + ", GrimAC " + grim.status(config.get()));
+                + ", AntiCheat " + grim.status(config.get()));
+        dev.serverdev.antibaritone.text.UpdateChecker.check(this, "csgo228cheese-blip/AntiBaritone");
     }
 
     @Override

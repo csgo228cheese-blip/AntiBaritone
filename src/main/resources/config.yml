@@ -2,6 +2,19 @@
 # config-version is managed by the plugin. Do not change it manually.
 config-version: 1
 
+# Messages locale: en_EN (default) or ru_RU. Uses messages.yml / messages_ru_RU.yml.
+language: en_EN
+# Follow the player's Minecraft locale: ru -> Russian, any other -> English.
+# When false, the configured language is used for everyone.
+player-locale: true
+# Asynchronous GitHub release check on startup.
+update-check: true
+
+# Per-world switches. Worlds not listed use the global settings.
+# Names are Bukkit names, matching vanilla and Multiverse-Core (/mv list).
+worlds:
+  world: true
+
 # Master switch. When false no packet is recorded and no detector runs.
 enabled: true
 
@@ -161,14 +174,15 @@ scoring:
 # Optional integrations. Each one is skipped cleanly when the other plugin is absent.
 integrations:
   grim:
-    # Forward every AntiBaritone alert to GrimAC as the external check `antibaritone`. Requires a GrimAC
-    # build with the external-check API; without it AntiBaritone keeps its own alerts. Add a group with
-    # `checks: [AntiBaritone]` to GrimAC's punishments.yml to enable punishment commands (the stock
-    # `Misc` group's `Baritone` entry already matches the check for alerts/logs).
+    # Forward every AntiBaritone alert to AntiCheat as the external check `antibaritone`. Requires an
+    # AntiCheat build with the external-check API; without it AntiBaritone keeps its own alerts. Add a
+    # group with `checks: [AntiBaritone]` to AntiCheat's punishments.yml (plugins/AntiCheat) to enable
+    # punishment commands (the stock `Misc` group's `Baritone` entry already matches the check for
+    # alerts/logs).
     enabled: true
-    # When GrimAC accepts the flags, do not send AntiBaritone's own chat/console alert or run
-    # scoring.punish: GrimAC owns the alert format and the configured punishments. Set to false to
-    # receive both streams.
+    # When AntiCheat accepts the flags, do not send AntiBaritone's own chat/console alert or run
+    # scoring.punish: AntiCheat owns the alert format and the configured punishments. Set to false
+    # to receive both streams.
     suppress-native-alerts: false
 
 alerts:

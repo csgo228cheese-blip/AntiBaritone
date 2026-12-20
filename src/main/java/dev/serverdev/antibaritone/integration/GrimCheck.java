@@ -1,8 +1,8 @@
 package dev.serverdev.antibaritone.integration;
 
 /**
- * The single external GrimAC check AntiBaritone owns. One flag is recorded per accepted alert; the
- * verbose payload names every contributing detection family, so GrimAC history keeps the evidence
+ * The single external AntiCheat check AntiBaritone owns. One flag is recorded per accepted alert; the
+ * verbose payload names every contributing detection family, so AntiCheat history keeps the evidence
  * without multiplying alerts or violation levels by the number of families.
  */
 public record GrimCheck(String id, String name, String configName, String description) {

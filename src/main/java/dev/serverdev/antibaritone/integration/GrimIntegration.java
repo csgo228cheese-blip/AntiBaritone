@@ -16,21 +16,34 @@ import java.util.logging.Level;
 import java.util.stream.Collectors;
 
 /**
- * Optional GrimAC integration.
+ * Optional AntiCheat integration.
  *
- * <p>When a patched GrimAC with the external-check API is installed, every AntiBaritone alert is
- * reported as one violation on the {@code antibaritone} check. GrimAC then owns the alert format, the
+ * <p>When a patched AntiCheat with the external-check API is installed, every AntiBaritone alert is
+ * reported as one violation on the {@code antibaritone} check. AntiCheat then owns the alert format, the
  * violation level and the history, and punishment commands can be configured in {@code punishments.yml}
  * with a group whose {@code checks} contains {@code AntiBaritone}. Without the API the integration stays
- * inactive and AntiBaritone's own alerts are unchanged.</p>
+ * inactive and AntiBaritone's own alerts are unchanged. A legacy build named {@code GrimAC} is still
+ * detected by name.</p>
  */
 public final class GrimIntegration implements Listener {
 
-    public static final String PLUGIN_NAME = "GrimAC";
+    public static final String PLUGIN_NAME = "AntiCheat";
+    public static final String LEGACY_PLUGIN_NAME = "GrimAC";
+
+    private static Plugin resolvePlugin() {
+        Plugin anticheat = Bukkit.getPluginManager().getPlugin(PLUGIN_NAME);
+        return anticheat != null ? anticheat : Bukkit.getPluginManager().getPlugin(LEGACY_PLUGIN_NAME);
+    }
+
+    private static boolean isAnticheatPlugin(String name) {
+        return name.equalsIgnoreCase(PLUGIN_NAME) || name.equalsIgnoreCase(LEGACY_PLUGIN_NAME);
+    }
 
     private final AntiBaritonePlugin plugin;
     private volatile GrimBridge bridge;
     private volatile boolean warnedUnsupported;
+    /** Name of the resolved plugin (AntiCheat, or the legacy GrimAC build) for user-facing messages. */
+    private volatile String target = PLUGIN_NAME;
 
     public GrimIntegration(AntiBaritonePlugin plugin) {
         this.plugin = plugin;
@@ -49,11 +62,12 @@ public final class GrimIntegration implements Listener {
     }
 
     private synchronized void activate() {
-        Plugin grim = Bukkit.getPluginManager().getPlugin(PLUGIN_NAME);
-        if (grim == null) {
+        Plugin anticheat = resolvePlugin();
+        if (anticheat == null) {
             return;
         }
-        GrimBridge candidate = new GrimBridge(grim.getClass().getClassLoader(), plugin.getLogger());
+        target = anticheat.getName();
+        GrimBridge candidate = new GrimBridge(anticheat.getClass().getClassLoader(), plugin.getLogger());
         try {
             if (!candidate.activate(GrimCheck.INSTANCE)) {
                 logUnsupportedOnce();
@@ -63,20 +77,20 @@ public final class GrimIntegration implements Listener {
             logUnsupportedOnce();
             return;
         } catch (IllegalStateException error) {
-            plugin.getLogger().info("GrimAC API is not initialised yet; the integration will retry on the"
-                    + " next reload or GrimAC enable event.");
+            plugin.getLogger().info(target + " API is not initialised yet; the integration will retry on the"
+                    + " next reload or " + target + " enable event.");
             return;
         } catch (ReflectiveOperationException error) {
-            plugin.getLogger().log(Level.WARNING, "GrimAC integration could not be activated: "
+            plugin.getLogger().log(Level.WARNING, target + " integration could not be activated: "
                     + error.getMessage(), error);
             return;
         }
 
         bridge = candidate;
         warnedUnsupported = false;
-        plugin.getLogger().info("GrimAC integration enabled: check '" + GrimCheck.INSTANCE.id()
+        plugin.getLogger().info(target + " integration enabled: check '" + GrimCheck.INSTANCE.id()
                 + "' (" + GrimCheck.INSTANCE.name() + "). Add a group with checks: ["
-                + GrimCheck.INSTANCE.name() + "] to GrimAC's punishments.yml to enable punishment commands.");
+                + GrimCheck.INSTANCE.name() + "] to " + target + "'s punishments.yml to enable punishment commands.");
     }
 
     private void logUnsupportedOnce() {
@@ -84,15 +98,15 @@ public final class GrimIntegration implements Listener {
             return;
         }
         warnedUnsupported = true;
-        plugin.getLogger().info("GrimAC is installed but does not expose the external-check API; "
-                + "AntiBaritone keeps using its own alerts. Install the ServerDev GrimAC build to forward"
-                + " detections to GrimAC.");
+        plugin.getLogger().info(target + " is installed but does not expose the external-check API; "
+                + "AntiBaritone keeps using its own alerts. Install the ServerDev AntiCheat build to forward"
+                + " detections to " + target + ".");
     }
 
     /**
      * Reports one violation with the evidence of every contributing family.
      *
-     * @return 1 when GrimAC accepted the flag, 0 when the integration is inactive or the player is offline
+     * @return 1 when AntiCheat accepted the flag, 0 when the integration is inactive or the player is offline
      */
     public int forward(Session session, AlertPolicy.Decision decision) {
         GrimBridge active = bridge;
@@ -140,13 +154,13 @@ public final class GrimIntegration implements Listener {
         bridge = null;
         if (active != null) {
             active.deactivate();
-            plugin.getLogger().info("GrimAC integration disabled: external check unregistered.");
+            plugin.getLogger().info(target + " integration disabled: external check unregistered.");
         }
     }
 
     @EventHandler
     public void onPluginEnable(PluginEnableEvent event) {
-        if (event.getPlugin().getName().equalsIgnoreCase(PLUGIN_NAME)
+        if (isAnticheatPlugin(event.getPlugin().getName())
                 && plugin.config().integrations().grim().enabled()) {
             warnedUnsupported = false;
             activate();
@@ -155,7 +169,7 @@ public final class GrimIntegration implements Listener {
 
     @EventHandler
     public void onPluginDisable(PluginDisableEvent event) {
-        if (event.getPlugin().getName().equalsIgnoreCase(PLUGIN_NAME)) {
+        if (isAnticheatPlugin(event.getPlugin().getName())) {
             shutdown();
         }
     }

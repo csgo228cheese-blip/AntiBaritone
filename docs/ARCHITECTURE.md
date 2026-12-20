@@ -24,7 +24,7 @@ BlockPlaceEvent (Bukkit)           -> Session placement queue (against/placed/ro
 | `...math` | Angles, ray/point geometry, mouse-step estimation |
 | `...eval` | Evidence assessment, scoring/alert policy, engine loop |
 | `...record` | Optional JSONL capture for calibration and replay |
-| `...command`, `...text`, `...integration` | Admin command, MiniMessage messages, Bedrock detection, optional GrimAC bridge |
+| `...command`, `...text`, `...integration` | Admin command, MiniMessage messages, Bedrock detection, optional AntiCheat bridge |
 
 ## Threading contract
 
@@ -41,11 +41,12 @@ strikes with linear decay. An alert requires `alert-threshold`, `min-families` d
 least one strike from a `high-confidence-families` entry and an expired cooldown. Punishment is off by
 default. Alerts never cancel packets or modify the world.
 
-## GrimAC bridge
+## AntiCheat bridge
 
-`GrimIntegration` registers the aggregate `antibaritone` external check through the running GrimAC
-plug-in class loader (`GrimBridge` is a reflection adapter, so AntiBaritone has no compile-time or
-bundled GrimAC dependency). On an accepted alert it records one violation whose verbose names every
-contributing family; GrimAC then owns the alert text, violation level, history and configured
-punishments. A stock GrimAC without the external-check API is rejected cleanly and native alerts
-continue. See [`GRIM.md`](GRIM.md).
+`GrimIntegration` resolves the running AntiCheat plugin (falling back to the legacy `GrimAC` plugin name)
+and registers the aggregate `antibaritone` external check through that plugin's class loader
+(`GrimBridge` is a reflection adapter, so AntiBaritone has no compile-time or bundled AntiCheat
+dependency). On an accepted alert it records one violation whose verbose names every contributing
+family; AntiCheat then owns the alert text, violation level, history and configured punishments. A stock
+upstream GrimAC without the external-check API is rejected cleanly and native alerts continue. See
+[`GRIM.md`](GRIM.md).

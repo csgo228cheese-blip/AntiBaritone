@@ -22,7 +22,7 @@ import java.util.Map;
 /** Administration command: {@code /antibaritone <status|stats|reload|record|reset|check>}. */
 public final class AntiBaritoneCommand implements CommandExecutor, TabCompleter {
 
-    private static final List<String> SUBCOMMANDS = List.of("status", "stats", "reload", "record", "reset", "check");
+    private static final List<String> SUBCOMMANDS = List.of("help", "status", "stats", "reload", "record", "reset", "check");
 
     private final AntiBaritonePlugin plugin;
 
@@ -33,30 +33,65 @@ public final class AntiBaritoneCommand implements CommandExecutor, TabCompleter 
     @Override
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label,
                              @NotNull String[] args) {
-        if (!sender.hasPermission("antibaritone.admin")) {
-            sender.sendMessage(plugin.messages().get("no-permission"));
-            return true;
-        }
         if (args.length == 0) {
-            sender.sendMessage(plugin.messages().get("usage"));
+            if (allowed(sender, "antibaritone.command.help")) {
+                help(sender);
+            }
             return true;
         }
         String sub = args[0].toLowerCase(Locale.ROOT);
         switch (sub) {
-            case "status" -> status(sender);
-            case "stats" -> stats(sender, args);
-            case "reload" -> reload(sender);
-            case "record" -> record(sender, args);
-            case "reset" -> reset(sender, args);
-            case "check" -> check(sender, args);
-            default -> sender.sendMessage(plugin.messages().get("usage"));
+            case "help" -> {
+                if (allowed(sender, "antibaritone.command.help")) help(sender);
+            }
+            case "status" -> {
+                if (allowed(sender, "antibaritone.command.status")) status(sender);
+            }
+            case "stats" -> {
+                if (allowed(sender, "antibaritone.command.stats")) stats(sender, args);
+            }
+            case "reload" -> {
+                if (allowed(sender, "antibaritone.command.reload")) reload(sender);
+            }
+            case "record" -> {
+                if (sender.hasPermission("antibaritone.command.record")
+                        || sender.hasPermission("antibaritone.record")
+                        || sender.hasPermission("antibaritone.admin")) {
+                    record(sender, args);
+                } else {
+                    sender.sendMessage(plugin.messages().get(sender, "no-permission"));
+                }
+            }
+            case "reset" -> {
+                if (allowed(sender, "antibaritone.command.reset")) reset(sender, args);
+            }
+            case "check" -> {
+                if (allowed(sender, "antibaritone.command.check")) check(sender, args);
+            }
+            default -> sender.sendMessage(plugin.messages().get(sender, "usage"));
         }
         return true;
     }
 
+    private void help(CommandSender sender) {
+        for (var line : plugin.messages().getList(sender, "help")) {
+            sender.sendMessage(line);
+        }
+    }
+
+    private boolean allowed(CommandSender sender, String node) {
+        if (sender.hasPermission(node) || sender.hasPermission("antibaritone.admin")) {
+            return true;
+        }
+        sender.sendMessage(plugin.messages().get(sender, "no-permission"));
+        return false;
+    }
+
+
+
     private void status(CommandSender sender) {
         EvaluationEngine.Stats stats = plugin.engine().stats();
-        sender.sendMessage(plugin.messages().get("status", Map.of(
+        sender.sendMessage(plugin.messages().get(sender, "status", Map.of(
                 "%sessions%", Integer.toString(stats.sessions()),
                 "%evaluated%", Long.toString(stats.evaluations()),
                 "%alerts%", Long.toString(stats.alerts()),
@@ -71,12 +106,12 @@ public final class AntiBaritoneCommand implements CommandExecutor, TabCompleter 
         if (args.length >= 2) {
             Player player = Bukkit.getPlayerExact(args[1]);
             if (player == null) {
-                sender.sendMessage(plugin.messages().get("unknown-player", Map.of("%player%", args[1])));
+                sender.sendMessage(plugin.messages().get(sender, "unknown-player", Map.of("%player%", args[1])));
                 return;
             }
             Session session = plugin.sessions().get(player.getUniqueId());
             if (session == null) {
-                sender.sendMessage(plugin.messages().get("unknown-player", Map.of("%player%", args[1])));
+                sender.sendMessage(plugin.messages().get(sender, "unknown-player", Map.of("%player%", args[1])));
                 return;
             }
             sendPlayerLine(sender, session, player);
@@ -94,7 +129,7 @@ public final class AntiBaritoneCommand implements CommandExecutor, TabCompleter 
         Assessment assessment = session.assessment();
         int families = assessment.pruneAndCountFamilies(System.nanoTime(),
                 plugin.config().scoring().windowSeconds() * 1_000_000_000L);
-        sender.sendMessage(plugin.messages().get("player-status", Map.of(
+        sender.sendMessage(plugin.messages().get(sender, "player-status", Map.of(
                 "%player%", player.getName(),
                 "%score%", String.format(Locale.ROOT, "%.2f", assessment.score()),
                 "%strikes%", Integer.toString(assessment.strikeCount()),
@@ -106,18 +141,14 @@ public final class AntiBaritoneCommand implements CommandExecutor, TabCompleter 
     private void reload(CommandSender sender) {
         plugin.reloadPlugin();
         long enabled = plugin.families().stream().filter(f -> f.enabled(plugin.config())).count();
-        sender.sendMessage(plugin.messages().get("reloaded", Map.of(
+        sender.sendMessage(plugin.messages().get(sender, "reloaded", Map.of(
                 "%families%", Long.toString(enabled),
                 "%threshold%", String.format(Locale.ROOT, "%.2f", plugin.config().scoring().alertThreshold()))));
     }
 
     private void record(CommandSender sender, String[] args) {
-        if (!sender.hasPermission("antibaritone.record")) {
-            sender.sendMessage(plugin.messages().get("no-permission"));
-            return;
-        }
         if (args.length < 2) {
-            sender.sendMessage(plugin.messages().get("usage"));
+            sender.sendMessage(plugin.messages().get(sender, "usage"));
             return;
         }
         int seconds = 120;
@@ -140,7 +171,7 @@ public final class AntiBaritoneCommand implements CommandExecutor, TabCompleter 
         Player player = Bukkit.getPlayerExact(args[1]);
         Session session = player == null ? null : plugin.sessions().get(player.getUniqueId());
         if (session == null) {
-            sender.sendMessage(plugin.messages().get("unknown-player", Map.of("%player%", args[1])));
+            sender.sendMessage(plugin.messages().get(sender, "unknown-player", Map.of("%player%", args[1])));
             return;
         }
         toggleRecord(sender, session, seconds);
@@ -150,13 +181,13 @@ public final class AntiBaritoneCommand implements CommandExecutor, TabCompleter 
         Recorder recorder = plugin.recorder();
         if (recorder.isRecording(session.uuid())) {
             Recorder.Handle handle = recorder.stopRecording(session.uuid());
-            sender.sendMessage(plugin.messages().get("record-stopped", Map.of(
+            sender.sendMessage(plugin.messages().get(sender, "record-stopped", Map.of(
                     "%player%", session.name(),
                     "%file%", handle == null ? "?" : handle.fileName())));
             return;
         }
         Recorder.Handle handle = recorder.startRecording(session, seconds, System.currentTimeMillis());
-        sender.sendMessage(plugin.messages().get("record-started", Map.of(
+        sender.sendMessage(plugin.messages().get(sender, "record-started", Map.of(
                 "%player%", session.name(),
                 "%file%", handle.fileName(),
                 "%seconds%", Integer.toString(seconds))));
@@ -164,44 +195,44 @@ public final class AntiBaritoneCommand implements CommandExecutor, TabCompleter 
 
     private void reset(CommandSender sender, String[] args) {
         if (args.length < 2) {
-            sender.sendMessage(plugin.messages().get("usage"));
+            sender.sendMessage(plugin.messages().get(sender, "usage"));
             return;
         }
         if (args[1].equalsIgnoreCase("all")) {
             for (Session session : plugin.sessions().all()) {
                 session.resetDetectors();
             }
-            sender.sendMessage(plugin.messages().get("reset-done", Map.of("%player%", "all")));
+            sender.sendMessage(plugin.messages().get(sender, "reset-done", Map.of("%player%", "all")));
             return;
         }
         Player player = Bukkit.getPlayerExact(args[1]);
         Session session = player == null ? null : plugin.sessions().get(player.getUniqueId());
         if (session == null) {
-            sender.sendMessage(plugin.messages().get("unknown-player", Map.of("%player%", args[1])));
+            sender.sendMessage(plugin.messages().get(sender, "unknown-player", Map.of("%player%", args[1])));
             return;
         }
         session.resetDetectors();
-        sender.sendMessage(plugin.messages().get("reset-done", Map.of("%player%", player.getName())));
+        sender.sendMessage(plugin.messages().get(sender, "reset-done", Map.of("%player%", player.getName())));
     }
 
     private void check(CommandSender sender, String[] args) {
         if (args.length < 2) {
-            sender.sendMessage(plugin.messages().get("usage"));
+            sender.sendMessage(plugin.messages().get(sender, "usage"));
             return;
         }
         Player player = Bukkit.getPlayerExact(args[1]);
         Session session = player == null ? null : plugin.sessions().get(player.getUniqueId());
         if (session == null) {
-            sender.sendMessage(plugin.messages().get("unknown-player", Map.of("%player%", args[1])));
+            sender.sendMessage(plugin.messages().get(sender, "unknown-player", Map.of("%player%", args[1])));
             return;
         }
-        sender.sendMessage(plugin.messages().get("check-header", Map.of("%player%", player.getName())));
+        sender.sendMessage(plugin.messages().get(sender, "check-header", Map.of("%player%", player.getName())));
         long now = System.nanoTime();
         long window = plugin.config().scoring().windowSeconds() * 1_000_000_000L;
         Map<String, Assessment.Strike> newest = session.assessment().newestByFamily(now, window);
         for (Family family : session.families()) {
             Assessment.Strike strike = newest.get(family.id());
-            sender.sendMessage(plugin.messages().get("check-line", Map.of(
+            sender.sendMessage(plugin.messages().get(sender, "check-line", Map.of(
                     "%family%", family.id(),
                     "%score%", String.format(Locale.ROOT, "%.2f", session.assessment().score()),
                     "%detail%", (strike == null ? "no strike" : strike.detail()) + " | " + family.stats())));
@@ -214,7 +245,13 @@ public final class AntiBaritoneCommand implements CommandExecutor, TabCompleter 
         if (args.length == 1) {
             List<String> out = new ArrayList<>();
             for (String sub : SUBCOMMANDS) {
-                if (sub.startsWith(args[0].toLowerCase(Locale.ROOT))) {
+                boolean permitted = sub.equals("record")
+                        ? sender.hasPermission("antibaritone.command.record")
+                                || sender.hasPermission("antibaritone.record")
+                                || sender.hasPermission("antibaritone.admin")
+                        : sender.hasPermission("antibaritone.command." + sub)
+                                || sender.hasPermission("antibaritone.admin");
+                if (permitted && sub.startsWith(args[0].toLowerCase(Locale.ROOT))) {
                     out.add(sub);
                 }
             }
