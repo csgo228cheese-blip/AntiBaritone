@@ -76,6 +76,16 @@ class RealTrafficReplayTest {
     }
 
     @Test
+    void realBaritoneSingleTreeChoppingAlertsThroughMiningFamilies() throws IOException {
+        RecordReplay.Result result = replay("real-baritone-tree.jsonl");
+        assertTrue(result.alertEligible, "chopping one tree must be alert-eligible: " + result.strikes);
+        assertTrue(result.strikes.stream().anyMatch(strike -> strike.family().equals("traverse-pitch")),
+                "the 26-degree traverse column must fire: " + result.strikes);
+        assertTrue(result.strikes.stream().anyMatch(strike -> strike.family().equals("pitch-lock")),
+                "the locked off-centre pitch must fire: " + result.strikes);
+    }
+
+    @Test
     void syntheticMixedSessionCoversMiningAndTraverse() throws IOException {
         RecordReplay.Result result = replay("synthetic-baritone-mixed.jsonl");
         assertTrue(result.strikes.stream().anyMatch(strike -> strike.family().equals("block-aim")),

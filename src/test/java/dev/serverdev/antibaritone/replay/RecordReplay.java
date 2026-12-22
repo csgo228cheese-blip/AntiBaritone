@@ -7,6 +7,7 @@ import dev.serverdev.antibaritone.detect.PlayerView;
 import dev.serverdev.antibaritone.detect.family.BlockAimFamily;
 import dev.serverdev.antibaritone.detect.family.HeadingGridFamily;
 import dev.serverdev.antibaritone.detect.family.PathAimFamily;
+import dev.serverdev.antibaritone.detect.family.PitchLockFamily;
 import dev.serverdev.antibaritone.detect.family.RotationNoiseFamily;
 import dev.serverdev.antibaritone.detect.family.PitchLevelingFamily;
 import dev.serverdev.antibaritone.detect.family.PlacementAimFamily;
@@ -66,8 +67,8 @@ public final class RecordReplay {
     public static Result replay(Path file, AntiBaritoneConfig config) throws IOException {
         List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
         List<Family> families = List.of(new BlockAimFamily(), new PlacementAimFamily(),
-                new TraversePitchFamily(), new PitchLevelingFamily(), new HeadingGridFamily(),
-                new RotationNoiseFamily(), new PathAimFamily());
+                new TraversePitchFamily(), new PitchLockFamily(), new PitchLevelingFamily(),
+                new HeadingGridFamily(), new RotationNoiseFamily(), new PathAimFamily());
         Session session = new Session(UUID.nameUUIDFromBytes(file.toString().getBytes(StandardCharsets.UTF_8)),
                 "Replay", new Assessment(), new ArrayList<>(families));
         session.markJoined(0L);

@@ -20,13 +20,18 @@ class ConfigLoaderTest {
         assertEquals(defaults.scoring().alertThreshold(), config.scoring().alertThreshold(), 1e-9);
         assertEquals(defaults.families().blockAim().requiredTargets(), config.families().blockAim().requiredTargets());
         assertEquals(defaults.evaluation().intervalTicks(), config.evaluation().intervalTicks());
-        assertEquals(3, config.configVersion());
+        assertEquals(4, config.configVersion());
         assertEquals(10, config.families().pathAim().minTargets());
         assertEquals(0.90, config.families().pathAim().minRatio(), 1e-9);
         assertEquals(120, config.families().pathAim().maxSpanTicks());
         assertEquals(120, config.families().headingGrid().maxSpanTicks());
         assertEquals(0.25, config.families().blockAim().minPrecisionRatio(), 1e-9);
+        assertEquals(1, config.families().traversePitch().requiredTargets());
+        assertTrue(config.families().pitchLock().enabled());
+        assertEquals(2, config.families().pitchLock().requiredTargets());
+        assertEquals(3, config.families().pitchLock().requiredTraverseTargets());
         assertEquals(List.of("pitch-leveling"), config.scoring().supportingFamilies());
+        assertTrue(config.scoring().highConfidenceFamilies().contains("pitch-lock"));
         assertTrue(config.enabled());
     }
 
@@ -123,7 +128,7 @@ class ConfigLoaderTest {
                   high-confidence-families: [block-aim]
                 """));
         assertTrue(ConfigMigrations.migrate(yaml));
-        assertEquals(3, yaml.getInt("config-version"));
+        assertEquals(4, yaml.getInt("config-version"));
         assertEquals(0.90, yaml.getDouble("families.path-aim.min-ratio"), 1e-9);
         assertEquals(10, yaml.getInt("families.path-aim.min-targets"));
         assertEquals(120, yaml.getInt("families.path-aim.max-span-ticks"));
@@ -131,6 +136,10 @@ class ConfigLoaderTest {
         assertEquals(0.25, yaml.getDouble("families.block-aim.min-precision-ratio"), 1e-9);
         assertFalse(yaml.contains("families.path-aim.window-millis"));
         assertEquals(List.of("pitch-leveling"), yaml.getStringList("scoring.supporting-families"));
+        assertEquals(10000L, yaml.getLong("families.traverse-pitch.cooldown-millis"));
+        assertTrue(yaml.getBoolean("families.pitch-lock.enabled"));
+        assertEquals(2, yaml.getInt("families.pitch-lock.required-targets"));
+        assertEquals(3, yaml.getInt("families.pitch-lock.required-traverse-targets"));
         assertFalse(ConfigMigrations.migrate(yaml), "a migrated config must not be rewritten again");
     }
 
@@ -157,6 +166,9 @@ class ConfigLoaderTest {
             assertEquals(120, reread.getInt("families.path-aim.max-span-ticks"));
             assertEquals(120, reread.getInt("families.heading-grid.max-span-ticks"));
             assertEquals(0.25, reread.getDouble("families.block-aim.min-precision-ratio"), 1e-9);
+            assertEquals(4, reread.getInt("config-version"));
+            assertTrue(reread.getBoolean("families.pitch-lock.enabled"));
+            assertEquals(2, reread.getInt("families.pitch-lock.required-targets"));
         } finally {
             java.nio.file.Files.deleteIfExists(temp);
         }
@@ -177,7 +189,7 @@ class ConfigLoaderTest {
         assertEquals(0.88, yaml.getDouble("families.path-aim.min-ratio"), 1e-9);
         assertEquals(5, yaml.getInt("families.path-aim.min-targets"));
         assertEquals(List.of("rotation-noise"), yaml.getStringList("scoring.supporting-families"));
-        assertEquals(3, yaml.getInt("config-version"));
+        assertEquals(4, yaml.getInt("config-version"));
     }
 
     @Test
@@ -191,11 +203,49 @@ class ConfigLoaderTest {
                     max-span-ticks: 90
                 """));
         assertTrue(ConfigMigrations.migrate(yaml));
-        assertEquals(3, yaml.getInt("config-version"));
+        assertEquals(4, yaml.getInt("config-version"));
         assertEquals(0.4, yaml.getDouble("families.block-aim.min-precision-ratio"), 1e-9);
         assertEquals(90, yaml.getInt("families.path-aim.max-span-ticks"));
         assertEquals(120, yaml.getInt("families.heading-grid.max-span-ticks"));
+        assertEquals(2, yaml.getInt("families.pitch-lock.required-targets"));
         assertFalse(ConfigMigrations.migrate(yaml));
+    }
+
+    @Test
+    void migratesVersionThreeConfigAddingPitchLockAndLoweringTraverseTargets() {
+        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader("""
+                config-version: 3
+                families:
+                  traverse-pitch:
+                    required-targets: 3
+                scoring:
+                  high-confidence-families: [block-aim, placement-aim, traverse-pitch, path-aim]
+                """));
+        assertTrue(ConfigMigrations.migrate(yaml));
+        assertEquals(4, yaml.getInt("config-version"));
+        assertEquals(1, yaml.getInt("families.traverse-pitch.required-targets"));
+        assertEquals(10000L, yaml.getLong("families.traverse-pitch.cooldown-millis"));
+        assertTrue(yaml.getBoolean("families.pitch-lock.enabled"));
+        assertEquals(2, yaml.getInt("families.pitch-lock.required-targets"));
+        assertEquals(3, yaml.getInt("families.pitch-lock.required-traverse-targets"));
+        assertEquals(List.of("block-aim", "placement-aim", "traverse-pitch", "pitch-lock", "path-aim"),
+                yaml.getStringList("scoring.high-confidence-families"));
+    }
+
+    @Test
+    void versionThreeMigrationKeepsAdministratorTraverseAndConfidenceOverrides() {
+        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader("""
+                config-version: 3
+                families:
+                  traverse-pitch:
+                    required-targets: 4
+                scoring:
+                  high-confidence-families: [block-aim]
+                """));
+        assertTrue(ConfigMigrations.migrate(yaml));
+        assertEquals(4, yaml.getInt("config-version"));
+        assertEquals(4, yaml.getInt("families.traverse-pitch.required-targets"));
+        assertEquals(List.of("block-aim"), yaml.getStringList("scoring.high-confidence-families"));
     }
 
     @Test

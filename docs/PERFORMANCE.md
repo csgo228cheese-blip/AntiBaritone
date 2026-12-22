@@ -13,7 +13,7 @@
 ## Microbenchmark
 
 `EngineBenchmark` (test sources) creates N sessions, feeds one new rotation and position per tick and
-runs all seven families every second tick — the live engine's workload without Bukkit or PacketEvents.
+runs all eight families every second tick - the live engine's workload without Bukkit or PacketEvents.
 Java 25, single thread, after 200 warm-up passes:
 
 At 20 TPS each session is evaluated 10 times per second (every second tick), so the live main-thread

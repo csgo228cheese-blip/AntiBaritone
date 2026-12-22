@@ -11,12 +11,18 @@ import java.util.List;
  */
 public final class ConfigMigrations {
 
-    public static final int CURRENT_VERSION = 3;
+    public static final int CURRENT_VERSION = 4;
 
     private static final double OLD_PATH_MIN_RATIO = 0.85;
     private static final double NEW_PATH_MIN_RATIO = 0.90;
     private static final int OLD_PATH_MIN_TARGETS = 3;
     private static final int NEW_PATH_MIN_TARGETS = 10;
+    private static final int OLD_TRAVERSE_REQUIRED_TARGETS = 3;
+    private static final int NEW_TRAVERSE_REQUIRED_TARGETS = 1;
+    private static final List<String> OLD_HIGH_CONFIDENCE =
+            List.of("block-aim", "placement-aim", "traverse-pitch", "path-aim");
+    private static final List<String> NEW_HIGH_CONFIDENCE =
+            List.of("block-aim", "placement-aim", "traverse-pitch", "pitch-lock", "path-aim");
 
     private ConfigMigrations() {
     }
@@ -40,6 +46,10 @@ public final class ConfigMigrations {
             upgradeVersion3(config);
             config.set("config-version", 3);
         }
+        if (version < 4) {
+            upgradeVersion4(config);
+            config.set("config-version", 4);
+        }
         return true;
     }
 
@@ -47,6 +57,36 @@ public final class ConfigMigrations {
         setIfAbsent(config, "families.block-aim.min-precision-ratio", 0.25);
         setIfAbsent(config, "families.heading-grid.max-span-ticks", 120);
         setIfAbsent(config, "families.path-aim.max-span-ticks", 120);
+    }
+
+    private static void upgradeVersion4(FileConfiguration config) {
+        String targetsPath = "families.traverse-pitch.required-targets";
+        if (hasOwnKey(config, targetsPath)
+                && config.getInt(targetsPath) == OLD_TRAVERSE_REQUIRED_TARGETS) {
+            config.set(targetsPath, NEW_TRAVERSE_REQUIRED_TARGETS);
+        }
+        setIfAbsent(config, "families.traverse-pitch.cooldown-millis", 10000L);
+
+        setIfAbsent(config, "families.pitch-lock.enabled", true);
+        setIfAbsent(config, "families.pitch-lock.weight", 1.5);
+        setIfAbsent(config, "families.pitch-lock.min-samples", 5);
+        setIfAbsent(config, "families.pitch-lock.max-pitch-spread-deg", 0.10);
+        setIfAbsent(config, "families.pitch-lock.min-yaw-movement-deg", 2.5);
+        setIfAbsent(config, "families.pitch-lock.min-yaw-reversals", 1);
+        setIfAbsent(config, "families.pitch-lock.centre-yaw-tolerance-deg", 1.5);
+        setIfAbsent(config, "families.pitch-lock.centre-pitch-tolerance-deg", 0.5);
+        setIfAbsent(config, "families.pitch-lock.pitch-match-deg", 0.05);
+        setIfAbsent(config, "families.pitch-lock.window-millis", 60000L);
+        setIfAbsent(config, "families.pitch-lock.required-targets", 2);
+        setIfAbsent(config, "families.pitch-lock.required-traverse-targets", 3);
+        setIfAbsent(config, "families.pitch-lock.traverse-pitch-deg", 26.0);
+        setIfAbsent(config, "families.pitch-lock.traverse-pitch-tolerance-deg", 0.75);
+        setIfAbsent(config, "families.pitch-lock.cooldown-millis", 10000L);
+
+        String highPath = "scoring.high-confidence-families";
+        if (hasOwnKey(config, highPath) && OLD_HIGH_CONFIDENCE.equals(config.getStringList(highPath))) {
+            config.set(highPath, NEW_HIGH_CONFIDENCE);
+        }
     }
 
     private static void setIfAbsent(FileConfiguration config, String path, Object value) {

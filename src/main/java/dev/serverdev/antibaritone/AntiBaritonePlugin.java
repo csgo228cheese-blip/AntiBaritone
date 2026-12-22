@@ -9,6 +9,7 @@ import dev.serverdev.antibaritone.detect.Family;
 import dev.serverdev.antibaritone.detect.family.BlockAimFamily;
 import dev.serverdev.antibaritone.detect.family.HeadingGridFamily;
 import dev.serverdev.antibaritone.detect.family.PathAimFamily;
+import dev.serverdev.antibaritone.detect.family.PitchLockFamily;
 import dev.serverdev.antibaritone.detect.family.RotationNoiseFamily;
 import dev.serverdev.antibaritone.detect.family.PitchLevelingFamily;
 import dev.serverdev.antibaritone.detect.family.PlacementAimFamily;
@@ -39,6 +40,7 @@ public final class AntiBaritonePlugin extends JavaPlugin {
             new BlockAimFamily(),
             new PlacementAimFamily(),
             new TraversePitchFamily(),
+            new PitchLockFamily(),
             new PitchLevelingFamily(),
             new HeadingGridFamily(),
             new RotationNoiseFamily(),

@@ -82,7 +82,28 @@ public final class ConfigLoader {
                 doubleVal(tp, "max-pitch-spread-deg", dTp.maxPitchSpreadDeg(), 0.01, 30.0),
                 longVal(tp, "window-millis", dTp.windowMillis(), 1000, 600_000),
                 intVal(tp, "required-targets", dTp.requiredTargets(), 1, 100),
-                intVal(tp, "max-targets", dTp.maxTargets(), 1, 500)
+                intVal(tp, "max-targets", dTp.maxTargets(), 1, 500),
+                longVal(tp, "cooldown-millis", dTp.cooldownMillis(), 1000, 600_000)
+        );
+
+        ConfigurationSection plk = f == null ? null : f.getConfigurationSection("pitch-lock");
+        AntiBaritoneConfig.PitchLock dPlk = dFam.pitchLock();
+        AntiBaritoneConfig.PitchLock pitchLock = new AntiBaritoneConfig.PitchLock(
+                boolVal(plk, "enabled", dPlk.enabled()),
+                doubleVal(plk, "weight", dPlk.weight(), 0.0, 100.0),
+                intVal(plk, "min-samples", dPlk.minSamples(), 2, 1000),
+                doubleVal(plk, "max-pitch-spread-deg", dPlk.maxPitchSpreadDeg(), 0.01, 30.0),
+                doubleVal(plk, "min-yaw-movement-deg", dPlk.minYawMovementDeg(), 0.1, 90.0),
+                intVal(plk, "min-yaw-reversals", dPlk.minYawReversals(), 0, 100),
+                doubleVal(plk, "centre-yaw-tolerance-deg", dPlk.centreYawToleranceDeg(), 0.05, 30.0),
+                doubleVal(plk, "centre-pitch-tolerance-deg", dPlk.centrePitchToleranceDeg(), 0.02, 20.0),
+                doubleVal(plk, "pitch-match-deg", dPlk.pitchMatchDeg(), 0.005, 5.0),
+                longVal(plk, "window-millis", dPlk.windowMillis(), 1000, 600_000),
+                intVal(plk, "required-targets", dPlk.requiredTargets(), 1, 100),
+                intVal(plk, "required-traverse-targets", dPlk.requiredTraverseTargets(), 1, 100),
+                doubleVal(plk, "traverse-pitch-deg", dPlk.traversePitchDeg(), 0.0, 90.0),
+                doubleVal(plk, "traverse-pitch-tolerance-deg", dPlk.traversePitchToleranceDeg(), 0.05, 30.0),
+                longVal(plk, "cooldown-millis", dPlk.cooldownMillis(), 1000, 600_000)
         );
 
         ConfigurationSection pl = f == null ? null : f.getConfigurationSection("pitch-leveling");
@@ -139,7 +160,7 @@ public final class ConfigLoader {
         );
 
         AntiBaritoneConfig.Families families = new AntiBaritoneConfig.Families(
-                blockAim, placementAim, traversePitch, pitchLeveling, headingGrid, rotationNoise, pathAim);
+                blockAim, placementAim, traversePitch, pitchLock, pitchLeveling, headingGrid, rotationNoise, pathAim);
 
         AntiBaritoneConfig.Scoring dSc = d.scoring();
         ConfigurationSection sc = file.getConfigurationSection("scoring");

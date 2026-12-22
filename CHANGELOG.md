@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.2.3
+
+* Real Baritone tree chopping and stationary mining were missed (a single chosen tree produced no
+  alert: `block-aim` only saw 1 of 5 digs, the movement families need 60 moving ticks, and the traverse
+  pattern never paired a column):
+  * new **`pitch-lock`** family (weight 1.5, high-confidence): detects a flat off-centre pitch held for
+    a whole break while the yaw oscillates from `randomLooking113`. Fires on two distinct blocks at
+    different heights with the same locked pitch (a chopped tree column), or three distinct blocks at
+    the locked 26-degree traverse pitch (flat grass/soil mining). Smooth mouse sweeps, centre-aimed digs,
+    pitch drift and single blocks are rejected.
+  * **`traverse-pitch`** now matches real Baritone order: only the first (head) dig of a trunk column
+    starts sprinting, the feet dig follows with sprint already released - one sprinting dig is enough
+    for the pair. A one-block-high feet break with air above (flat grass) counts on its own when it
+    started sprinting. `required-targets` lowered to 1 column/break and a 10 s cooldown added.
+  * regression fixture `real-baritone-tree.jsonl` (real Meteor + baritone-meteor chopping one oak tree);
+    replay asserts both `traverse-pitch` and `pitch-lock` fire and the session is alert-eligible.
+* `config-version: 4`; v1-v3 configs are migrated in place: untouched `traverse-pitch.required-targets: 3`
+  becomes 1, `traverse-pitch.cooldown-millis` and the `pitch-lock` section are added, and the old default
+  `high-confidence-families` list gains `pitch-lock` (administrator overrides are preserved).
+* 101 tests.
+
 ## 1.2.2
 
 * False-positive fixes for ordinary building/mining, with all real Baritone captures still alerting:

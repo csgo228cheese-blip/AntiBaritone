@@ -42,6 +42,7 @@ public record AntiBaritoneConfig(
             BlockAim blockAim,
             PlacementAim placementAim,
             TraversePitch traversePitch,
+            PitchLock pitchLock,
             PitchLeveling pitchLeveling,
             HeadingGrid headingGrid,
             RotationNoise rotationNoise,
@@ -89,7 +90,27 @@ public record AntiBaritoneConfig(
             double maxPitchSpreadDeg,
             long windowMillis,
             int requiredTargets,
-            int maxTargets
+            int maxTargets,
+            long cooldownMillis
+    ) {
+    }
+
+    public record PitchLock(
+            boolean enabled,
+            double weight,
+            int minSamples,
+            double maxPitchSpreadDeg,
+            double minYawMovementDeg,
+            int minYawReversals,
+            double centreYawToleranceDeg,
+            double centrePitchToleranceDeg,
+            double pitchMatchDeg,
+            long windowMillis,
+            int requiredTargets,
+            int requiredTraverseTargets,
+            double traversePitchDeg,
+            double traversePitchToleranceDeg,
+            long cooldownMillis
     ) {
     }
 
@@ -183,20 +204,22 @@ public record AntiBaritoneConfig(
 
     public static AntiBaritoneConfig defaults() {
         return new AntiBaritoneConfig(
-                3,
+                4,
                 true,
                 new Evaluation(2, 2, 18.0, 250, 2000L,
                         List.of("CREATIVE", "SPECTATOR"), true, true, true, true, true, false),
                 new Families(
                         new BlockAim(true, 1.5, 1.35, 0.20, 1.0, 1.0, 5.5, 60_000L, 4, 48, 0.25, true, 2.0),
                         new PlacementAim(true, 1.5, 0.06, 1.35, 0.20, 1.0, 60_000L, 4, 48),
-                        new TraversePitch(true, 1.5, 26.0, 0.75, 2.5, 5, 0.30, 60_000L, 3, 24),
+                        new TraversePitch(true, 1.5, 26.0, 0.75, 2.5, 5, 0.30, 60_000L, 1, 24, 10_000L),
+                        new PitchLock(true, 1.5, 5, 0.10, 2.5, 1, 1.5, 0.5, 0.05, 60_000L, 2, 3, 26.0, 0.75, 10_000L),
                         new PitchLeveling(true, 0.5, 8, -20.0, 10.0, 0.35, 15_000L),
                         new HeadingGrid(true, 1.0, 60, 0.72, 0.6, 2, 8.0, 120, 15_000L),
                         new RotationNoise(true, 1.0, 100, 3.0, -0.25, 15_000L),
                         new PathAim(true, 1.5, 60, 8.0, 0.12, 6.0, 10, 0.90, 2, 120, 15_000L)
                 ),
-                new Scoring(1.75, 2, List.of("block-aim", "placement-aim", "traverse-pitch", "path-aim"),
+                new Scoring(1.75, 2,
+                        List.of("block-aim", "placement-aim", "traverse-pitch", "pitch-lock", "path-aim"),
                         List.of("pitch-leveling"),
                         90L, 0.002, 120L, false, 12.0, "kick %player% [AntiBaritone] Automation detected"),
                 new Alerts(true, "antibaritone.alerts", true),

@@ -53,21 +53,51 @@ requires the hit vector to be 0.25 or 0.75 ± `cursor-tolerance` with the other 
 0.5, plus the angular aim to the same point. Vertical faces are ignored: Baritone's builder aims at the
 face centre there, exactly like a human. Four distinct placed blocks are required.
 
-## `traverse-pitch` — 26 degrees while breaking the feet block
+## `traverse-pitch` - 26 degrees while breaking the feet block
 
-`MovementTraverse` in `PREPPING` (walking into a two-block obstruction, `walkWhileBreaking = true`)
-overrides the pitch with a hard-coded **26°** while the yaw tracks the destination and the player is
-sprinting. The head block above is broken earlier through the ordinary `reachable` aim, so only the
-feet block carries the 26° invariant. The detector pairs `DIG_START`/`DIG_FINISH`, collects the rotation
-samples in between and requires:
+`MovementTraverse` in `PREPPING` (walking into an obstruction, `walkWhileBreaking = true`) overrides the
+pitch with a hard-coded **26°** while the yaw tracks the destination. The head block of a tree trunk is
+broken first while sprinting, the feet block afterwards once sprinting has already stopped, so only one
+dig of a real column starts with `sprint=true`. A one-block-high obstruction (a flat grass/soil layer)
+has no head block at all; that dig carries `sprint=true` itself and the block above it is air.
+`traverse-pitch` pairs `DIG_START`/`DIG_FINISH`, collects the rotation samples in between and requires:
 
-* sprinting at the start and a block at feet or feet+1 level within 4.2 blocks,
-* at least 8 rotation samples (a human with a still mouse produces none),
-* feet block: mean pitch within `pitch-tolerance-deg` of 26°, pitch spread ≤ 0.30°, yaw movement ≥ 2.5°,
-* both heights of the same column (`x:z`) mined inside the window,
-* three distinct columns before a strike.
+* a block at feet or feet+1 level within 0.8-4.2 blocks,
+* at least `min-samples` (5) rotation samples at a flat pitch (spread ≤ 0.30°), yaw movement ≥ 2.5°,
+* feet block: mean pitch within `pitch-tolerance-deg` of 26°, and at least one of the two digs of the
+  column started while sprinting,
+* the matching head block of the same column (`x:z`) inside the window, or for a one-block-high break
+  `sprint=true` at the start and no solid block above (checked through the world probe),
+* one column/break per strike (`required-targets: 1`), with a 10 s cooldown.
 
-## `pitch-leveling` — the one-degree nudge
+## `pitch-lock` - a flat off-centre pitch with oscillating yaw
+
+Baritone does not re-aim at the block centre for every break. During a traverse preparation it holds
+the pitch at 26°; when the shaft continues upwards it keeps the existing look direction as long as the
+ray still hits the next block (`remainWithExistingLookDirection` / `reachable`), so several different
+heights are broken at the **same bit-identical pitch**. While the pitch is flat, `randomLooking113`
+changes the yaw every tick, so the yaw oscillates with small reversals and the crosshair sits away from
+the centre. A human mining a block either sends no rotation packets while the mouse rests, or moves the
+mouse smoothly in one direction.
+
+The detector evaluates every `DIG_FINISH` and requires:
+
+* at least `min-samples` (5) rotation samples inside the break,
+* pitch spread ≤ `max-pitch-spread-deg` (0.10°),
+* yaw movement ≥ 2.5° with at least one sign reversal in the yaw deltas,
+* the first look is not within `centre-yaw-tolerance-deg` / `centre-pitch-tolerance-deg`
+  (1.5° / 0.5°) of the block centre - centre-aimed digs belong to `block-aim`,
+* blocks are grouped by locked pitch (`pitch-match-deg` 0.05°) in a 60 s window. A strike needs either
+  two distinct blocks at different heights with the same locked pitch, or three distinct blocks at the
+  locked 26° traverse pitch (± 0.75°). Cooldown 10 s.
+
+The detector is aimed at stationary chopping/mining that the movement families cannot see: a single
+tree is mined in 1-2 s without any 60-tick movement window, so `path-aim`/`heading-grid` never fire and
+`block-aim` only captures the rare rays that happen to pass through a block centre. Real captures of
+Baritone `#mine oak_log` chopping one tree produce `traverse-pitch` + `pitch-lock` and alert on the
+second log; flat `#mine grass_block` mining produces both families on the first few blocks.
+
+## `pitch-leveling` - the one-degree nudge
 
 When a look target ignores pitch, Baritone's aim processor keeps the current pitch and `nudgeToLevel`
 moves it towards `[-20, 10]` by `+1` below and `-1` above the band, once per tick. The family detects
@@ -138,15 +168,16 @@ This family uses positions only, so it is independent of `randomLooking`, `freeL
 
 ## Scoring and guards
 
-* Strike weights: `block-aim 1.5`, `placement-aim 1.5`, `traverse-pitch 1.5`, `path-aim 1.5`,
-  `heading-grid 1.0`, `rotation-noise 1.0`, `pitch-leveling 0.5`.
+* Strike weights: `block-aim 1.5`, `placement-aim 1.5`, `traverse-pitch 1.5`, `pitch-lock 1.5`,
+  `path-aim 1.5`, `heading-grid 1.0`, `rotation-noise 1.0`, `pitch-leveling 0.5`. High-confidence
+  families: `block-aim`, `placement-aim`, `traverse-pitch`, `pitch-lock`, `path-aim`.
 * Alert gate: score ≥ `alert-threshold` (1.75), ≥ 2 distinct non-supporting families in
   `window-seconds` (90), at least one `high-confidence-families` strike, cooldown 120 s.
   Families listed in `scoring.supporting-families` (default `pitch-leveling`) add score and appear in
   the evidence but do not count toward `min-families`.
 * Score decay 0.002/s. The rolling-window families (pitch-leveling, heading-grid, rotation-noise,
-  path-aim) have a 15 s cooldown after a strike; the per-target families (block-aim, placement-aim,
-  traverse-pitch) accumulate distinct targets in a 60 s evidence window.
+  path-aim) have a 15 s cooldown after a strike; `traverse-pitch` and `pitch-lock` have a 10 s cooldown;
+  the per-target families (block-aim, placement-aim) accumulate distinct targets in a 60 s window.
 * Punishment is off by default.
 * Guards: TPS < 18, ping > 250 ms (timing families), 2 s warmup after join/teleport/respawn/world
   change, creative/spectator, vehicles, gliding, swimming, death, Bedrock clients (Floodgate/Geyser),

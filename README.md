@@ -35,17 +35,17 @@ runtime with the visibility modules but does not depend on AntiCore:
 mvn clean package
 ```
 
-The plugin is written to `target/AntiBaritone-1.2.2.jar`.
+The plugin is written to `target/AntiBaritone-1.2.3.jar`.
 
 ```bash
 mvn test
 ```
 
-88 unit and regression tests, including replays of captured Baritone and vanilla traffic.
+101 unit and regression tests, including replays of captured Baritone and vanilla traffic.
 
 ## Install
 
-1. Put `packetevents-spigot-2.15.1.jar` and `AntiBaritone-1.2.2.jar` in `plugins/`.
+1. Put `packetevents-spigot-2.15.1.jar` and `AntiBaritone-1.2.3.jar` in `plugins/`.
 2. Restart the server. `plugins/AntiBaritone/config.yml` and `messages.yml` are created on first start.
 3. Give staff `antibaritone.alerts`; the console receives alerts by default.
 4. Optional AntiCheat: install the ServerDev build and add a group with `checks: ["AntiBaritone"]` to
@@ -64,18 +64,21 @@ Baritone does not hide its packets; it hides the **camera**. The server still re
   whole mouse pixels, with `randomLooking`/`randomLooking113` jitter;
 * the **quarter-height point** it uses to place against a horizontal face
   (`MovementHelper.attemptToPlaceABlock`, local `y = 0.25`);
-* the hard-coded **26 degree pitch** used while preparing a two-block traverse (`MovementTraverse`);
+* the hard-coded **26 degree pitch** used while preparing a traverse (`MovementTraverse`);
+* a **locked pitch** held for a whole break while `randomLooking113` jitters the yaw every tick and the
+  crosshair sits off the block centre (traverse preparation and the shaft continuation above it);
 * the **one-degree pitch nudge** towards `[-20, 10]` when a look target ignores pitch;
 * a velocity vector that is re-aimed at the **centre of the next path node** every tick.
 
 Each of those is a geometric invariant that a human mouse does not reproduce reliably. AntiBaritone turns
-them into seven independent families:
+them into eight independent families:
 
 | Family | Weight | What it keys on |
 |---|---|---|
 | `block-aim` | 1.5 | mining aimed within a sensitivity-scaled tolerance of the block centre, held or snapped, 4 distinct blocks, face-centre aim rejected, precision share ≥ 25% |
 | `placement-aim` | 1.5 | crosshair hit vector at local `y = 0.25`/`0.75` on a horizontal face, 4 distinct placements |
-| `traverse-pitch` | 1.5 | sprinting, both blocks of a column mined, feet block at 26 degrees with a flat pitch and a moving yaw, 3 columns |
+| `traverse-pitch` | 1.5 | 26-degree flat-pitch break of the feet block with yaw movement, paired with the head block of the same column (or a one-block-high feet break with air above); one column/break suffices |
+| `pitch-lock` | 1.5 | flat off-centre pitch for a whole break with oscillating yaw: 2 blocks at different heights with the same locked pitch, or 3 blocks at the locked 26-degree pitch |
 | `pitch-leveling` | 0.5 | 8 consecutive 1 degree/tick pitch steps towards `[-20, 10]` (supporting evidence only) |
 | `rotation-noise` | 1.0 | at least 3 degrees of white-noise aim while moving (negative lag-1 autocorrelation), the shape of `randomLooking113` |
 | `heading-grid` | 1.0 | at least 72% of 60 moving ticks within 0.6 degrees of a 45 degree path-grid heading, at least 2 heading bins and 8 blocks; wall slides, ordinary building and paused windows excluded |
@@ -112,7 +115,8 @@ See [`docs/DETECTION.md`](docs/DETECTION.md) for the exact formulas and Baritone
 | `evaluation.warmup-millis` | 2000 | no judgement after join/teleport/respawn/world change |
 | `families.block-aim.*` | 1.35 deg / 0.20 deg, 4 targets, precision 25 % | centre-aim tolerances, evidence count and precision share |
 | `families.placement-aim.*` | cursor 0.06, 4 targets | quarter-height placement evidence |
-| `families.traverse-pitch.*` | 26 deg +/- 0.75 deg, 3 columns | traverse evidence |
+| `families.traverse-pitch.*` | 26 deg +/- 0.75 deg, 1 column | traverse evidence |
+| `families.pitch-lock.*` | flat 0.10 deg, 2 heights or 3 blocks at 26 deg | locked-pitch mining evidence |
 | `families.path-aim.*` | 90 %, 10 centres, 2 bins, 8 blocks, span 120 ticks | velocity-through-centres evidence |
 | `families.heading-grid.*` | 72 %, 0.6 deg, 2 bins, span 120 ticks | 45 degree path-grid heading evidence (wall slides and ordinary building excluded) |
 | `families.rotation-noise.*` | 3.0 deg, lag-1 -0.25 | white-noise aim evidence |

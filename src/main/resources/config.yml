@@ -1,6 +1,6 @@
 # AntiBaritone configuration
 # config-version is managed by the plugin. Do not change it manually.
-config-version: 3
+config-version: 4
 
 # Messages locale: en_EN (default) or ru_RU. Uses messages.yml / messages_ru_RU.yml.
 language: en_EN
@@ -92,8 +92,8 @@ families:
     required-targets: 4
     max-targets: 48
 
-  # Baritone's traverse preparation breaks the two blocks in front while
-  # sprinting and holds pitch at exactly 26 degrees with an actively tracked yaw.
+  # Baritone's traverse preparation breaks the blocks in front while sprinting
+  # and holds pitch at exactly 26 degrees with an actively tracked yaw.
   traverse-pitch:
     enabled: true
     weight: 1.5
@@ -103,8 +103,32 @@ families:
     min-samples: 5
     max-pitch-spread-deg: 0.30
     window-millis: 60000
-    required-targets: 3
+    required-targets: 1
     max-targets: 24
+    cooldown-millis: 10000
+
+  # Baritone locks the pitch for a whole break (26 degrees in traverse preparation,
+  # or the previous shaft aim while the ray still hits the next block) while the yaw
+  # jitters every tick and the crosshair sits off the block centre. A human mining a
+  # block either sends no rotation packets at all or sweeps the mouse smoothly.
+  pitch-lock:
+    enabled: true
+    weight: 1.5
+    min-samples: 5
+    max-pitch-spread-deg: 0.10
+    min-yaw-movement-deg: 2.5
+    min-yaw-reversals: 1
+    centre-yaw-tolerance-deg: 1.5
+    centre-pitch-tolerance-deg: 0.5
+    pitch-match-deg: 0.05
+    window-millis: 60000
+    # Two blocks at different heights with the same locked pitch, or this many
+    # blocks at the locked 26-degree traverse pitch.
+    required-targets: 2
+    required-traverse-targets: 3
+    traverse-pitch-deg: 26.0
+    traverse-pitch-tolerance-deg: 0.75
+    cooldown-millis: 10000
 
   # Baritone nudges the pitch towards [-20, 10] by one degree per tick when the
   # current look target does not care about pitch. Supporting evidence only.
@@ -175,6 +199,7 @@ scoring:
     - block-aim
     - placement-aim
     - traverse-pitch
+    - pitch-lock
     - path-aim
   # Supporting evidence only: these families add score but do not count toward
   # min-families, because the same pattern occurs in ordinary play.

@@ -15,11 +15,15 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Detects Baritone's traverse preparation: while sprinting into a two-block-high obstruction it breaks
- * both blocks in front, keeps the pitch locked at 26 degrees ({@code MovementTraverse} sets
- * {@code pitchToBreak = 26}) and keeps tracking the destination with the yaw. The yaw has to move
- * (Baritone re-aims with mouse-step quantisation plus its look jitter), the pitch must stay flat, and
- * several distinct columns must show the pattern.
+ * Detects Baritone's traverse preparation: while walking into an obstruction it breaks the blocks in
+ * front, keeps the pitch locked at 26 degrees ({@code MovementTraverse} sets {@code pitchToBreak = 26})
+ * and keeps tracking the destination with the yaw. The yaw has to move (Baritone re-aims with
+ * mouse-step quantisation plus its look jitter) and the pitch must stay flat.
+ *
+ * <p>In real tree chopping Baritone breaks the head block first while sprinting, then the feet block
+ * after sprinting has already stopped; only one dig of a column therefore starts with sprint=true.
+ * A one-block-high obstruction (flat grass/soil layer) has no head block at all: that dig carries the
+ * sprint flag itself and the block above it is air. Both shapes complete a column.</p>
  */
 public final class TraversePitchFamily implements Family {
 
@@ -29,7 +33,7 @@ public final class TraversePitchFamily implements Family {
     private final RotationSample rotation = new RotationSample();
     private final PositionSample position = new PositionSample();
     private TargetWindow targets = new TargetWindow(64);
-    private final Map<String, Integer> columnHeights = new HashMap<>();
+    private final Map<String, Column> columns = new HashMap<>();
 
     private long lastActionSeq = -1L;
     private boolean hasStart;
@@ -41,6 +45,7 @@ public final class TraversePitchFamily implements Family {
     private boolean startSprinting;
     private String startColumn;
 
+    private long nextEligibleNano;
     private long evaluated;
     private long candidates;
     private long fired;
@@ -106,7 +111,7 @@ public final class TraversePitchFamily implements Family {
     }
 
     private void inspect(EvalContext ctx, AntiBaritoneConfig.TraversePitch cfg, Session session) {
-        if (!startSprinting) {
+        if (ctx.nowNano() < nextEligibleNano) {
             return;
         }
         if (!session.positions().readLatestAtOrBefore(startPositionSeq, position)) {
@@ -148,36 +153,55 @@ public final class TraversePitchFamily implements Family {
         }
         double meanPitch = pitchSum / samples;
         double spread = maxPitch - minPitch;
+        if (spread > cfg.maxPitchSpreadDeg() || yawMovement < cfg.minYawMovementDeg()) {
+            return;
+        }
         if (heightOffset == 0) {
             // The 26-degree override in MovementTraverse applies while the feet block is being broken.
             // The head block above it is broken earlier through the ordinary reachable() aim.
             if (Math.abs(meanPitch - cfg.targetPitchDeg()) > cfg.pitchToleranceDeg()) {
                 return;
             }
-            if (spread > cfg.maxPitchSpreadDeg() || yawMovement < cfg.minYawMovementDeg()) {
-                return;
-            }
             candidates++;
-        } else if (yawMovement < cfg.minYawMovementDeg()) {
-            return;
         }
 
-        String column = startColumn;
-        if (columnHeights.size() > 256) {
-            columnHeights.clear();
+        long nowNano = ctx.nowNano();
+        long windowNanos = cfg.windowMillis() * 1_000_000L;
+        if (columns.size() > 256) {
+            columns.clear();
         }
-        int mask = columnHeights.getOrDefault(column, 0);
-        mask |= 1 << heightOffset;
-        columnHeights.put(column, mask);
-        if (mask != 0b11) {
+        Column column = columns.computeIfAbsent(startColumn, key -> new Column());
+        if (heightOffset == 0) {
+            if (column.hasHead() && nowNano - column.headNano > windowNanos) {
+                column.headNano = Long.MIN_VALUE;
+            }
+            column.feetNano = nowNano;
+            column.feetSprint = startSprinting;
+        } else {
+            if (column.hasFeet() && nowNano - column.feetNano > windowNanos) {
+                column.feetNano = Long.MIN_VALUE;
+            }
+            column.headNano = nowNano;
+            column.headSprint = startSprinting;
+        }
+
+        boolean feetOnly = heightOffset == 0 && startSprinting && !column.hasHead()
+                && !ctx.blocks().solid(startX, startY + 1, startZ);
+        boolean paired = column.hasFeet() && column.hasHead()
+                && nowNano - column.feetNano <= windowNanos
+                && nowNano - column.headNano <= windowNanos
+                && (column.feetSprint || column.headSprint);
+        if (!feetOnly && !paired) {
             return;
         }
-        int distinct = targets.add(column, ctx.nowNano(), cfg.windowMillis() * 1_000_000L);
+        int distinct = targets.add(startColumn, nowNano, windowNanos);
         if (distinct >= cfg.requiredTargets()) {
             fired++;
-            ctx.strike(ID, cfg.weight(), distinct + " traverse columns (pitch " + String.format("%.2f", meanPitch) + ")");
+            ctx.strike(ID, cfg.weight(), distinct + (paired ? " traverse columns" : " traverse breaks")
+                    + " (pitch " + String.format(java.util.Locale.ROOT, "%.2f", meanPitch) + ")");
             targets.clear();
-            columnHeights.clear();
+            columns.clear();
+            nextEligibleNano = nowNano + cfg.cooldownMillis() * 1_000_000L;
         }
     }
 
@@ -186,7 +210,7 @@ public final class TraversePitchFamily implements Family {
         return new TraversePitchFamily();
     }
 
-private void ensureTargetCapacity(int capacity) {
+    private void ensureTargetCapacity(int capacity) {
         if (targets.capacity() != capacity) {
             targets = new TargetWindow(capacity);
         }
@@ -197,7 +221,8 @@ private void ensureTargetCapacity(int capacity) {
         lastActionSeq = -1L;
         hasStart = false;
         targets.clear();
-        columnHeights.clear();
+        columns.clear();
+        nextEligibleNano = 0L;
         evaluated = 0L;
         candidates = 0L;
         fired = 0L;
@@ -206,5 +231,20 @@ private void ensureTargetCapacity(int capacity) {
     @Override
     public String stats() {
         return "evaluated=" + evaluated + " candidates=" + candidates + " fired=" + fired;
+    }
+
+    private static final class Column {
+        private long feetNano = Long.MIN_VALUE;
+        private long headNano = Long.MIN_VALUE;
+        private boolean feetSprint;
+        private boolean headSprint;
+
+        private boolean hasFeet() {
+            return feetNano != Long.MIN_VALUE;
+        }
+
+        private boolean hasHead() {
+            return headNano != Long.MIN_VALUE;
+        }
     }
 }
