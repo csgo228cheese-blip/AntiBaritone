@@ -73,12 +73,23 @@ public final class Assessment {
 
     /** Removes strikes older than {@code windowNanos} and counts the distinct families left. */
     public int pruneAndCountFamilies(long nowNano, long windowNanos) {
+        return pruneAndCountFamilies(nowNano, windowNanos, java.util.List.of());
+    }
+
+    /**
+     * Removes strikes older than {@code windowNanos} and counts the distinct families left, ignoring
+     * the listed supporting-only families.
+     */
+    public int pruneAndCountFamilies(long nowNano, long windowNanos, java.util.Collection<String> excluded) {
         Map<String, Strike> newest = new HashMap<>();
         Iterator<Strike> iterator = strikes.iterator();
         while (iterator.hasNext()) {
             Strike strike = iterator.next();
             if (nowNano - strike.nano() > windowNanos) {
                 iterator.remove();
+                continue;
+            }
+            if (excluded != null && excluded.contains(strike.family())) {
                 continue;
             }
             Strike previous = newest.get(strike.family());

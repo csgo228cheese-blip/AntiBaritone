@@ -4,6 +4,7 @@ import com.github.retrooper.packetevents.PacketEvents;
 import dev.serverdev.antibaritone.command.AntiBaritoneCommand;
 import dev.serverdev.antibaritone.config.AntiBaritoneConfig;
 import dev.serverdev.antibaritone.config.ConfigLoader;
+import dev.serverdev.antibaritone.config.ConfigMigrations;
 import dev.serverdev.antibaritone.detect.Family;
 import dev.serverdev.antibaritone.detect.family.BlockAimFamily;
 import dev.serverdev.antibaritone.detect.family.HeadingGridFamily;
@@ -54,6 +55,7 @@ public final class AntiBaritonePlugin extends JavaPlugin {
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        migrateConfig();
         config.set(ConfigLoader.load(getConfig()));
         messages = new Messages(this);
         recorder = new Recorder(getDataFolder().toPath().resolve("records"));
@@ -121,6 +123,7 @@ public final class AntiBaritonePlugin extends JavaPlugin {
 
     public void reloadPlugin() {
         reloadConfig();
+        migrateConfig();
         config.set(ConfigLoader.load(getConfig()));
         messages.reload();
         grim.reload(config.get());
@@ -133,6 +136,13 @@ public final class AntiBaritonePlugin extends JavaPlugin {
 
     public AntiBaritoneConfig config() {
         return config.get();
+    }
+
+    private void migrateConfig() {
+        if (ConfigMigrations.migrate(getConfig())) {
+            saveConfig();
+            getLogger().info("Migrated config.yml to version " + ConfigMigrations.CURRENT_VERSION);
+        }
     }
 
     public SessionRegistry sessions() {

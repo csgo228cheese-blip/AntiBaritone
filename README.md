@@ -35,17 +35,17 @@ runtime with the visibility modules but does not depend on AntiCore:
 mvn clean package
 ```
 
-The plugin is written to `target/AntiBaritone-1.2.0.jar`.
+The plugin is written to `target/AntiBaritone-1.2.1.jar`.
 
 ```bash
 mvn test
 ```
 
-69 unit and regression tests, including replays of captured Baritone and vanilla traffic.
+78 unit and regression tests, including replays of captured Baritone and vanilla traffic.
 
 ## Install
 
-1. Put `packetevents-spigot-2.15.1.jar` and `AntiBaritone-1.2.0.jar` in `plugins/`.
+1. Put `packetevents-spigot-2.15.1.jar` and `AntiBaritone-1.2.1.jar` in `plugins/`.
 2. Restart the server. `plugins/AntiBaritone/config.yml` and `messages.yml` are created on first start.
 3. Give staff `antibaritone.alerts`; the console receives alerts by default.
 4. Optional AntiCheat: install the ServerDev build and add a group with `checks: ["AntiBaritone"]` to
@@ -76,10 +76,10 @@ them into seven independent families:
 | `block-aim` | 1.5 | mining aimed within a sensitivity-scaled tolerance of the block centre, held or snapped, 4 distinct blocks |
 | `placement-aim` | 1.5 | crosshair hit vector at local `y = 0.25`/`0.75` on a horizontal face, 4 distinct placements |
 | `traverse-pitch` | 1.5 | sprinting, both blocks of a column mined, feet block at 26 degrees with a flat pitch and a moving yaw, 3 columns |
-| `pitch-leveling` | 0.5 | 8 consecutive 1 degree/tick pitch steps towards `[-20, 10]` |
+| `pitch-leveling` | 0.5 | 8 consecutive 1 degree/tick pitch steps towards `[-20, 10]` (supporting evidence only) |
 | `rotation-noise` | 1.0 | at least 3 degrees of white-noise aim while moving (negative lag-1 autocorrelation), the shape of `randomLooking113` |
-| `heading-grid` | 1.0 | at least 72% of 60 moving ticks within 0.6 degrees of a 45 degree path-grid heading, at least 2 heading bins and 8 blocks |
-| `path-aim` | 1.5 | at least 85% of 60 moving ticks with the velocity line through block centres, at least 3 distinct centres, 2 heading bins and 8 blocks |
+| `heading-grid` | 1.0 | at least 72% of 60 moving ticks within 0.6 degrees of a 45 degree path-grid heading, at least 2 heading bins and 8 blocks; collision-forced wall slides are excluded |
+| `path-aim` | 1.5 | at least 90% of 60 moving ticks with the velocity line through block centres, at least 10 distinct centres inside the window, 2 heading bins and 8 blocks |
 
 ### Evidence and guards
 
@@ -113,12 +113,13 @@ See [`docs/DETECTION.md`](docs/DETECTION.md) for the exact formulas and Baritone
 | `families.block-aim.*` | 1.35 deg / 0.20 deg, 4 targets | centre-aim tolerances and evidence count |
 | `families.placement-aim.*` | cursor 0.06, 4 targets | quarter-height placement evidence |
 | `families.traverse-pitch.*` | 26 deg +/- 0.75 deg, 3 columns | traverse evidence |
-| `families.path-aim.*` | 85 %, 2 bins, 8 blocks | velocity-through-centres evidence |
-| `families.heading-grid.*` | 72 %, 0.6 deg, 2 bins | 45 degree path-grid heading evidence |
+| `families.path-aim.*` | 90 %, 10 centres, 2 bins, 8 blocks | velocity-through-centres evidence |
+| `families.heading-grid.*` | 72 %, 0.6 deg, 2 bins | 45 degree path-grid heading evidence (wall slides excluded) |
 | `families.rotation-noise.*` | 3.0 deg, lag-1 -0.25 | white-noise aim evidence |
-| `families.pitch-leveling.*` | 8 ticks, 1 deg | nudge evidence |
+| `families.pitch-leveling.*` | 8 ticks, 1 deg | nudge evidence (supporting only) |
 | `scoring.alert-threshold` | 1.75 | weighted score for an alert |
-| `scoring.min-families` | 2 | independent families required |
+| `scoring.min-families` | 2 | independent non-supporting families required |
+| `scoring.supporting-families` | `pitch-leveling` | add score but do not count toward `min-families` |
 | `scoring.window-seconds` | 90 | evidence window |
 | `scoring.decay-per-second` | 0.002 | score decay |
 | `scoring.alert-cooldown-seconds` | 120 | minimum interval between alerts |

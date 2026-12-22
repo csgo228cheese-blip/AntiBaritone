@@ -3,9 +3,11 @@ package dev.serverdev.antibaritone.detect.family;
 import dev.serverdev.antibaritone.config.AntiBaritoneConfig;
 import dev.serverdev.antibaritone.detect.EvalContext;
 import dev.serverdev.antibaritone.detect.Family;
-import dev.serverdev.antibaritone.detect.TargetWindow;
 import dev.serverdev.antibaritone.session.PositionSample;
 import dev.serverdev.antibaritone.session.Session;
+
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Detects walking whose velocity vector is aimed at block centres while turning.
@@ -24,7 +26,6 @@ public final class PathAimFamily implements Family {
 
     private static final double MIN_STEP_DISTANCE = 0.02;
 
-    private final TargetWindow targets = new TargetWindow(128);
     private final PositionSample current = new PositionSample();
 
     private long lastPositionSeq = -1L;
@@ -36,6 +37,8 @@ public final class PathAimFamily implements Family {
     private boolean[] hits = new boolean[0];
     private double[] distances = new double[0];
     private int[] bins = new int[0];
+    private String[] targets = new String[0];
+    private final Map<String, Integer> targetCounts = new HashMap<>();
     private int capacity;
     private int cursor;
     private int count;
@@ -118,9 +121,10 @@ public final class PathAimFamily implements Family {
         hits[cursor] = target != null;
         distances[cursor] = distance;
         bins[cursor] = bin;
+        targets[cursor] = target;
         if (target != null) {
             hitCount++;
-            targets.add(target, ctx.nowNano(), cfg.windowMillis() * 1_000_000L);
+            targetCounts.merge(target, 1, Integer::sum);
         }
         distanceSum += distance;
         cursor = (cursor + 1) % capacity;
@@ -128,12 +132,13 @@ public final class PathAimFamily implements Family {
 
         if (count == capacity && ctx.nowNano() >= nextEligibleNano) {
             double ratio = hitCount / (double) capacity;
-            int distinct = targets.size(ctx.nowNano(), cfg.windowMillis() * 1_000_000L);
+            int distinct = targetCounts.size();
             int usedBins = countUsedBins();
             if (ratio >= cfg.minRatio() && distinct >= cfg.minTargets()
                     && distanceSum >= cfg.minMovingDistance() && usedBins >= cfg.minHeadingBins()) {
                 fired++;
-                ctx.strike(ID, cfg.weight(), String.format("%.0f%% of %d moving ticks aimed at %d block centres",
+                ctx.strike(ID, cfg.weight(), String.format(java.util.Locale.ROOT,
+                        "%.0f%% of %d moving ticks aimed at %d block centres",
                         ratio * 100.0, capacity, distinct));
                 clearWindow();
                 nextEligibleNano = ctx.nowNano() + cfg.cooldownMillis() * 1_000_000L;
@@ -146,10 +151,20 @@ public final class PathAimFamily implements Family {
         if (hits[oldestSlot]) {
             hitCount--;
         }
+        String oldestTarget = targets[oldestSlot];
+        if (oldestTarget != null) {
+            Integer remaining = targetCounts.get(oldestTarget);
+            if (remaining == null || remaining <= 1) {
+                targetCounts.remove(oldestTarget);
+            } else {
+                targetCounts.put(oldestTarget, remaining - 1);
+            }
+        }
         distanceSum -= distances[oldestSlot];
         hits[oldestSlot] = false;
         distances[oldestSlot] = 0.0;
         bins[oldestSlot] = 0;
+        targets[oldestSlot] = null;
         count--;
     }
 
@@ -204,6 +219,8 @@ public final class PathAimFamily implements Family {
         hits = new boolean[capacity];
         distances = new double[capacity];
         bins = new int[capacity];
+        targets = new String[capacity];
+        targetCounts.clear();
         cursor = 0;
         count = 0;
         distanceSum = 0.0;
@@ -214,11 +231,12 @@ public final class PathAimFamily implements Family {
         java.util.Arrays.fill(hits, false);
         java.util.Arrays.fill(distances, 0.0);
         java.util.Arrays.fill(bins, 0);
+        java.util.Arrays.fill(targets, null);
+        targetCounts.clear();
         cursor = 0;
         count = 0;
         distanceSum = 0.0;
         hitCount = 0;
-        targets.clear();
     }
 
     @Override

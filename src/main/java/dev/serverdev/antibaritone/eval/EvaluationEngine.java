@@ -3,6 +3,7 @@ package dev.serverdev.antibaritone.eval;
 import dev.serverdev.antibaritone.AntiBaritonePlugin;
 import dev.serverdev.antibaritone.config.AntiBaritoneConfig;
 import dev.serverdev.antibaritone.integration.GrimIntegration;
+import dev.serverdev.antibaritone.detect.BlockProbe;
 import dev.serverdev.antibaritone.detect.EvalContext;
 import dev.serverdev.antibaritone.detect.PlayerView;
 import dev.serverdev.antibaritone.session.Session;
@@ -24,6 +25,7 @@ public final class EvaluationEngine {
 
     private final AntiBaritonePlugin plugin;
     private final EvalContext context = new EvalContext();
+    private final WorldBlockProbe blockProbe = new WorldBlockProbe();
     private final AtomicLong evaluations = new AtomicLong();
     private final AtomicLong alerts = new AtomicLong();
     private final AtomicLong punishes = new AtomicLong();
@@ -68,6 +70,8 @@ public final class EvaluationEngine {
             evaluations.incrementAndGet();
             context.set(session, view, config, now);
             context.setConfined(isConfined(player));
+            blockProbe.bind(player.getWorld());
+            context.setBlocks(blockProbe);
             session.feedSensitivity();
             for (dev.serverdev.antibaritone.detect.Family family : session.families()) {
                 family.evaluate(context);
@@ -102,6 +106,20 @@ public final class EvaluationEngine {
 
     private static boolean solid(org.bukkit.World world, int x, int y, int z) {
         return world.getBlockAt(x, y, z).getType().isSolid();
+    }
+
+    /** Main-thread block probe rebound to the evaluated player's world. */
+    private static final class WorldBlockProbe implements BlockProbe {
+        private org.bukkit.World world;
+
+        void bind(org.bukkit.World world) {
+            this.world = world;
+        }
+
+        @Override
+        public boolean solid(int x, int y, int z) {
+            return world != null && world.getBlockAt(x, y, z).getType().isSolid();
+        }
     }
 
     private PlayerView view(Session session, Player player, AntiBaritoneConfig config, double tps) {

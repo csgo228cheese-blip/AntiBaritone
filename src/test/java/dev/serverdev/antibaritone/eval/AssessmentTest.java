@@ -34,6 +34,17 @@ class AssessmentTest {
     }
 
     @Test
+    void excludedFamiliesDoNotCountAsIndependentEvidence() {
+        Assessment assessment = new Assessment();
+        assessment.addStrike("block-aim", 1.5, SECOND, "a");
+        assessment.addStrike("path-aim", 1.5, SECOND, "b");
+        assessment.addStrike("pitch-leveling", 0.5, SECOND, "c");
+        assertEquals(3, assessment.pruneAndCountFamilies(SECOND + SECOND, 5 * SECOND));
+        assertEquals(2, assessment.pruneAndCountFamilies(SECOND + SECOND, 5 * SECOND,
+                java.util.List.of("pitch-leveling")));
+    }
+
+    @Test
     void alertHalvesScoreAndIsRemembered() {
         Assessment assessment = new Assessment();
         assessment.addStrike("placement-aim", 4.0, SECOND, "a");

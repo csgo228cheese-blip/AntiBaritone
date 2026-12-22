@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.2.1
+
+* False-positive fixes in the movement families, with all real Baritone captures still alerting:
+  * `path-aim` now counts distinct block centres inside the same 60-tick window (no more 60 s TTL /
+    saturated 128-target evidence) and requires `min-targets: 10` and `min-ratio: 0.90`. Real Baritone
+    captures stay at 95-100% and 12-25 centres; ordinary straight walking peaks around 85% and 7 centres.
+  * `heading-grid` no longer counts axis-aligned movement forced by collision with a block wall (players
+    brushing along walls move at exact 0/90/180/270 degrees in normal play). Diagonal headings are
+    unaffected.
+  * `pitch-leveling` is supporting evidence only: its strikes still add score but do not count toward
+    `scoring.min-families` (`scoring.supporting-families`, default `[pitch-leveling]`).
+* `config-version: 2`; existing v1 configs are migrated in place on enable/reload, rewriting only
+  untouched old defaults and preserving administrator overrides.
+* 78 tests: regression tests for human straight walks, repeated few-centre walking, wall slides and
+  supporting-only families, plus all seven Baritone/vanilla replay fixtures.
+
 ## 1.2.0
 
 * One jar for **Paper 1.21.0-26.4.0** (Java 21 bytecode; 26.x on Java 25), compiled

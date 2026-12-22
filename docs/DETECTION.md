@@ -63,8 +63,10 @@ samples in between and requires:
 When a look target ignores pitch, Baritone's aim processor keeps the current pitch and `nudgeToLevel`
 moves it towards `[-20, 10]` by `+1` below and `-1` above the band, once per tick. The family detects
 runs of at least 8 samples (≤150 ms apart) where the pitch changes by 1° ± tolerance towards the band
-while the yaw changes at all. Supporting evidence only (weight 0.5); it is disabled for players whose
-packet timing is unreliable (high ping).
+while the yaw changes at all. **Supporting evidence only** (weight 0.5): a steady vertical mouse move
+also produces 1°/tick runs, so the family adds score but does not count toward
+`scoring.min-families` (see `scoring.supporting-families`). It is disabled for players whose packet
+timing is unreliable (high ping).
 
 ## `path-aim` — velocity through block centres while turning
 
@@ -76,9 +78,13 @@ only hits centres by coincidence and does not re-aim after a turn.
 
 The detector samples every moving position packet, measures the perpendicular distance from the
 velocity line to nearby block centres (≤ 0.12 blocks, 0.05–6 blocks ahead) and keeps a rolling window of
-60 moving ticks. It fires when at least 85% of the window is aimed at a centre, at least 3 distinct
-centres and 8 blocks of travel are covered, and the heading spans at least 2 of the eight 45° bins.
-A player boxed in on both sides of one axis (one-block corridor) is skipped for this family.
+60 moving ticks. It fires when at least **90%** of the window is aimed at a centre, at least **10
+distinct** centres are visited **inside the same 60-tick window**, and 8 blocks of travel are covered
+with the heading spanning at least 2 of the eight 45° bins. Real Baritone `#goto` captures stay at
+95–100% and 12–25 distinct centres per window; an ordinary straight human walk peaks around 85% and
+7 centres (its line can pass near lattice centres by coincidence, but it does not re-aim at a new node
+every block). A player boxed in on both sides of one axis (one-block corridor) is skipped for this
+family.
 
 ## `rotation-noise` — white-noise aim while moving
 
@@ -100,16 +106,24 @@ The detector measures the world-space heading of every moving position sample an
 of 60 moving ticks. It fires when at least 72 % of the window is within 0.6° of a 45° multiple, the
 heading spans at least 2 of the eight 45° bins and the player covered at least 8 blocks. Two bins exclude
 ordinary straight corridor walking; a player boxed in on both sides of one axis (one-block corridor) is
-skipped altogether because collision forces the centring there. This family uses positions only, so it
-is independent of `randomLooking`, `freeLook` and `antiCheatCompatibility`; together with `path-aim` it
-keeps a rotation-noise-tuned `#goto` detectable.
+skipped altogether because collision forces the centring there.
+
+Block collision also zeroes the velocity component into a wall, so a player brushing along a wall moves
+exactly along a cardinal direction (0/90/180/270°) with no automation at all. Samples that are
+axis-aligned while the player box touches a solid block side are therefore not counted as grid-quantised
+movement (the check probes the world at feet and torso level). Diagonal headings cannot be produced by
+block collision and are never excluded. This family uses positions only, so it is independent of
+`randomLooking`, `freeLook` and `antiCheatCompatibility`; together with `path-aim` it keeps a
+rotation-noise-tuned `#goto` detectable.
 
 ## Scoring and guards
 
 * Strike weights: `block-aim 1.5`, `placement-aim 1.5`, `traverse-pitch 1.5`, `path-aim 1.5`,
   `heading-grid 1.0`, `rotation-noise 1.0`, `pitch-leveling 0.5`.
-* Alert gate: score ≥ `alert-threshold` (1.75), ≥ 2 distinct families in `window-seconds` (90),
-  at least one `high-confidence-families` strike, cooldown 120 s.
+* Alert gate: score ≥ `alert-threshold` (1.75), ≥ 2 distinct non-supporting families in
+  `window-seconds` (90), at least one `high-confidence-families` strike, cooldown 120 s.
+  Families listed in `scoring.supporting-families` (default `pitch-leveling`) add score and appear in
+  the evidence but do not count toward `min-families`.
 * Score decay 0.002/s. The rolling-window families (pitch-leveling, heading-grid, rotation-noise,
   path-aim) have a 15 s cooldown after a strike; the per-target families (block-aim, placement-aim,
   traverse-pitch) accumulate distinct targets in a 60 s evidence window.

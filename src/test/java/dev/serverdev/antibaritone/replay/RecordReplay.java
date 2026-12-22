@@ -126,7 +126,8 @@ public final class RecordReplay {
         }
         long now = session.rotations().head() == 0 ? 0L : pendingNano;
         long window = config.scoring().windowSeconds() * 1_000_000_000L;
-        int distinct = session.assessment().pruneAndCountFamilies(now, window);
+        int distinct = session.assessment().pruneAndCountFamilies(now, window,
+                config.scoring().supportingFamilies());
         boolean high = config.scoring().highConfidenceFamilies().stream()
                 .anyMatch(family -> session.assessment().hasFamilySince(family, now, window));
         result.alertEligible = result.alertEligible || (result.score >= config.scoring().alertThreshold()

@@ -1,0 +1,78 @@
+package dev.serverdev.antibaritone.config;
+
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.FileConfiguration;
+
+import java.util.List;
+
+/**
+ * In-place upgrades of existing {@code config.yml} files. A migration only rewrites a key when it
+ * still holds the old default, so administrator overrides are preserved.
+ */
+public final class ConfigMigrations {
+
+    public static final int CURRENT_VERSION = 2;
+
+    private static final double OLD_PATH_MIN_RATIO = 0.85;
+    private static final double NEW_PATH_MIN_RATIO = 0.90;
+    private static final int OLD_PATH_MIN_TARGETS = 3;
+    private static final int NEW_PATH_MIN_TARGETS = 10;
+
+    private ConfigMigrations() {
+    }
+
+    /**
+     * Migrates the configuration in place to {@link #CURRENT_VERSION}.
+     *
+     * @return {@code true} when the configuration changed and has to be saved
+     */
+    public static boolean migrate(FileConfiguration config) {
+        int version = config.getInt("config-version", 1);
+        if (version >= CURRENT_VERSION) {
+            return false;
+        }
+        if (version < 2) {
+            upgradePathAim(config);
+            upgradeScoring(config);
+            config.set("config-version", 2);
+        }
+        return true;
+    }
+
+    private static void upgradePathAim(FileConfiguration config) {
+        String ratioPath = "families.path-aim.min-ratio";
+        if (hasOwnKey(config, ratioPath)
+                && Math.abs(config.getDouble(ratioPath) - OLD_PATH_MIN_RATIO) < 1.0E-9) {
+            config.set(ratioPath, NEW_PATH_MIN_RATIO);
+        }
+        String targetsPath = "families.path-aim.min-targets";
+        if (hasOwnKey(config, targetsPath) && config.getInt(targetsPath) == OLD_PATH_MIN_TARGETS) {
+            config.set(targetsPath, NEW_PATH_MIN_TARGETS);
+        }
+        // Distinct targets are now counted inside the rolling min-ticks window; the separate TTL
+        // setting no longer exists.
+        String windowPath = "families.path-aim.window-millis";
+        if (hasOwnKey(config, windowPath)) {
+            config.set(windowPath, null);
+        }
+    }
+
+    private static void upgradeScoring(FileConfiguration config) {
+        String supportingPath = "scoring.supporting-families";
+        if (!hasOwnKey(config, supportingPath)) {
+            config.set(supportingPath, List.of("pitch-leveling"));
+        }
+    }
+
+    /**
+     * Checks whether the key is stored in the file itself. {@link FileConfiguration#contains(String)}
+     * also consults the bundled defaults, which would hide keys missing from an old file.
+     */
+    private static boolean hasOwnKey(FileConfiguration config, String path) {
+        int dot = path.lastIndexOf('.');
+        String parentPath = dot < 0 ? "" : path.substring(0, dot);
+        String key = dot < 0 ? path : path.substring(dot + 1);
+        ConfigurationSection section = parentPath.isEmpty() ? config : config.getConfigurationSection(parentPath);
+        return section != null && section.getKeys(false).contains(key);
+    }
+}

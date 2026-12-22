@@ -6,7 +6,7 @@
 
     <groupId>dev.serverdev</groupId>
     <artifactId>antibaritone</artifactId>
-    <version>1.2.0</version>
+    <version>1.2.1</version>
     <packaging>jar</packaging>
     <name>AntiBaritone</name>
     <description>Packet-level Baritone / pathfinding-automation detection for Paper 1.21.0-26.4.0</description>

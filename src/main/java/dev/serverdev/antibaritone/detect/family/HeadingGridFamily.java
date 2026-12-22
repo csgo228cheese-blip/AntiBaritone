@@ -22,6 +22,9 @@ public final class HeadingGridFamily implements Family {
 
     private static final double MIN_STEP_DISTANCE = 0.02;
     private static final double MAX_STEP_DISTANCE = 2.0;
+    private static final double PLAYER_HALF_WIDTH = 0.3;
+    private static final double WALL_CONTACT_EPSILON = 0.02;
+    private static final double AXIS_EPSILON = 1.0E-6;
 
     private final PositionSample current = new PositionSample();
 
@@ -106,7 +109,8 @@ public final class HeadingGridFamily implements Family {
         evaluated++;
         double heading = Math.toDegrees(Math.atan2(-dx, dz));
         double deviation = angularDistanceToGrid(heading);
-        boolean onGrid = deviation <= cfg.headingToleranceDeg();
+        boolean onGrid = deviation <= cfg.headingToleranceDeg()
+                && !isWallSlide(ctx, current.x(), current.y(), current.z(), dx, dz);
         int bin = (int) Math.floor(((heading + 180.0) % 360.0) / 45.0);
         bin = Math.max(0, Math.min(7, bin));
 
@@ -166,6 +170,64 @@ public final class HeadingGridFamily implements Family {
     private static double angularDistanceToGrid(double heading) {
         double wrapped = ((heading % 45.0) + 45.0) % 45.0;
         return Math.min(wrapped, 45.0 - wrapped);
+    }
+
+    /**
+     * True when axis-aligned movement is forced by contact with a block wall: collision zeroes the
+     * velocity component into the wall, so a player brushing along a wall moves exactly along a
+     * cardinal direction. Diagonal motion cannot be produced by block collision and is never excluded.
+     */
+    private static boolean isWallSlide(EvalContext ctx, double x, double y, double z, double dx, double dz) {
+        double ax = Math.abs(dx);
+        double az = Math.abs(dz);
+        if (Math.min(ax, az) > AXIS_EPSILON) {
+            return false;
+        }
+        if (ax >= az) {
+            // Moving along X: walls sit on the Z sides of the player box.
+            return touchesSideWall(ctx, x, z, y, false);
+        }
+        // Moving along Z: walls sit on the X sides.
+        return touchesSideWall(ctx, z, x, y, true);
+    }
+
+    private static boolean touchesSideWall(EvalContext ctx, double along, double perpendicular, double y,
+                                           boolean wallOnX) {
+        double minEdge = perpendicular - PLAYER_HALF_WIDTH;
+        double maxEdge = perpendicular + PLAYER_HALF_WIDTH;
+        int negCell = (int) Math.floor(minEdge - WALL_CONTACT_EPSILON);
+        double negGap = minEdge - (negCell + 1.0);
+        boolean negTouch = negGap >= -1.0E-9 && negGap <= WALL_CONTACT_EPSILON;
+        int posCell = (int) Math.floor(maxEdge + WALL_CONTACT_EPSILON);
+        double posGap = posCell - maxEdge;
+        boolean posTouch = posGap >= -1.0E-9 && posGap <= WALL_CONTACT_EPSILON;
+        if (!negTouch && !posTouch) {
+            return false;
+        }
+        int feetY = (int) Math.floor(y);
+        int torsoY = feetY + 1;
+        int alongMin = (int) Math.floor(along - PLAYER_HALF_WIDTH);
+        int alongMax = (int) Math.floor(along + PLAYER_HALF_WIDTH);
+        for (int a = alongMin; a <= alongMax; a++) {
+            for (int yy = feetY; yy <= torsoY; yy++) {
+                if (wallOnX) {
+                    if (negTouch && ctx.blocks().solid(negCell, yy, a)) {
+                        return true;
+                    }
+                    if (posTouch && ctx.blocks().solid(posCell, yy, a)) {
+                        return true;
+                    }
+                } else {
+                    if (negTouch && ctx.blocks().solid(a, yy, negCell)) {
+                        return true;
+                    }
+                    if (posTouch && ctx.blocks().solid(a, yy, posCell)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     private void ensureCapacity(int wanted) {

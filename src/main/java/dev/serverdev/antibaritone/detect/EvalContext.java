@@ -15,6 +15,7 @@ public final class EvalContext {
     private AntiBaritoneConfig config;
     private long nowNano;
     private boolean confined;
+    private BlockProbe blocks = BlockProbe.NONE;
 
     private final RotationSample rotation = new RotationSample();
     private final PositionSample position = new PositionSample();
@@ -49,6 +50,15 @@ public final class EvalContext {
 
     public void setConfined(boolean confined) {
         this.confined = confined;
+    }
+
+    /** World probe for collision-forced movement checks; {@link BlockProbe#NONE} when no world is bound. */
+    public BlockProbe blocks() {
+        return blocks;
+    }
+
+    public void setBlocks(BlockProbe blocks) {
+        this.blocks = blocks == null ? BlockProbe.NONE : blocks;
     }
 
     public long nowNano() {

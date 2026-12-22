@@ -23,7 +23,9 @@ public final class AlertPolicy {
         long window = config.scoring().windowSeconds() * 1_000_000_000L;
         int families = assessment.pruneAndCountFamilies(nowNano, window);
         double score = assessment.score();
-        if (score < config.scoring().alertThreshold() || families < config.scoring().minFamilies()) {
+        int independent = assessment.pruneAndCountFamilies(nowNano, window,
+                config.scoring().supportingFamilies());
+        if (score < config.scoring().alertThreshold() || independent < config.scoring().minFamilies()) {
             return new Decision(false, "", families, score, List.of());
         }
         Map<String, Assessment.Strike> newest = assessment.newestByFamily(nowNano, window);

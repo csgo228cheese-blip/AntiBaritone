@@ -62,4 +62,55 @@ class PathAimFamilyTest {
         }
         assertEquals(0, session.assessment().strikeCount());
     }
+
+    @Test
+    void ignoresStraightHumanWalkThatBarelyPassedTheOldThreshold() {
+        PathAimFamily family = new PathAimFamily();
+        Session session = Fixture.session(family);
+        long nano = Fixture.BASE_NANO;
+        int tick = 1;
+        double x = 99.80945915501542;
+        double z = 81.68494481600477;
+        double firstHeading = 133.89577377994334;
+        double secondHeading = 136.5;
+        session.onPosition(x, -60.0, z, nano, tick++, true);
+        family.evaluate(Fixture.context(session, nano));
+        nano += 50_000_000L;
+        // Straight walking with a 2.6 degree course correction that crosses a 45 degree heading
+        // boundary: 53/60 hits (88%), 7 distinct centres, 2 bins. The old 85%/3-target thresholds
+        // accepted this as path-aim; a human walk must not.
+        for (int i = 0; i < 60; i++) {
+            double heading = i < 30 ? firstHeading : secondHeading;
+            double radians = Math.toRadians(heading);
+            x += -Math.sin(radians) * 0.2158;
+            z += Math.cos(radians) * 0.2158;
+            session.onPosition(x, -60.0, z, nano, tick++, true);
+            family.evaluate(Fixture.context(session, nano));
+            nano += 50_000_000L;
+        }
+        assertEquals(0, session.assessment().strikeCount(),
+                "ordinary straight walking with 53/60 hits and 7 centres must not strike");
+    }
+
+    @Test
+    void ignoresOscillatingWalkOverFewCentres() {
+        PathAimFamily family = new PathAimFamily();
+        Session session = Fixture.session(family);
+        long nano = Fixture.BASE_NANO;
+        int tick = 1;
+        double x = 0.5;
+        double z = 0.5;
+        session.onPosition(x, -60.0, z, nano, tick++, true);
+        family.evaluate(Fixture.context(session, nano));
+        nano += 50_000_000L;
+        // 60 moving ticks (12 blocks) that keep passing through the same handful of centres.
+        for (int step = 0; step < 60; step++) {
+            z += ((step / 10) % 2 == 0) ? 0.2 : -0.2;
+            session.onPosition(x, -60.0, z, nano, tick++, true);
+            family.evaluate(Fixture.context(session, nano));
+            nano += 50_000_000L;
+        }
+        assertEquals(0, session.assessment().strikeCount(),
+                "fewer than 10 distinct centres in the window must not reach min-targets");
+    }
 }

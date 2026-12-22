@@ -1,6 +1,6 @@
 # AntiBaritone configuration
 # config-version is managed by the plugin. Do not change it manually.
-config-version: 1
+config-version: 2
 
 # Messages locale: en_EN (default) or ru_RU. Uses messages.yml / messages_ru_RU.yml.
 language: en_EN
@@ -145,17 +145,21 @@ families:
     min-moving-distance: 8.0
     max-center-distance: 0.12
     max-look-distance: 6.0
-    min-targets: 3
-    min-ratio: 0.85
+    # Distinct block centres inside the same rolling window of moving ticks. A straight
+    # human walk whose line happens to pass near centres stays well below this count;
+    # Baritone aims at a new node centre roughly every block.
+    min-targets: 10
+    # Share of moving ticks whose velocity line hits a centre. Baritone keeps this at
+    # 95-100%; ordinary straight walking peaks around 85%.
+    min-ratio: 0.90
     min-heading-bins: 2
     cooldown-millis: 15000
-    window-millis: 60000
 
 # How independent strikes become an alert.
 scoring:
   # Weighted score needed for an alert.
   alert-threshold: 1.75
-  # Minimum number of distinct families in the window.
+  # Minimum number of distinct non-supporting families in the window.
   min-families: 2
   # At least one of these must have struck before an alert is produced.
   high-confidence-families:
@@ -163,6 +167,10 @@ scoring:
     - placement-aim
     - traverse-pitch
     - path-aim
+  # Supporting evidence only: these families add score but do not count toward
+  # min-families, because the same pattern occurs in ordinary play.
+  supporting-families:
+    - pitch-leveling
   window-seconds: 90
   decay-per-second: 0.002
   alert-cooldown-seconds: 120

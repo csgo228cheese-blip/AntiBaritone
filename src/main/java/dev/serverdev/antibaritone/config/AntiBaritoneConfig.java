@@ -136,7 +136,6 @@ public record AntiBaritoneConfig(
             int minTargets,
             double minRatio,
             int minHeadingBins,
-            long windowMillis,
             long cooldownMillis
     ) {
     }
@@ -145,6 +144,7 @@ public record AntiBaritoneConfig(
             double alertThreshold,
             int minFamilies,
             List<String> highConfidenceFamilies,
+            List<String> supportingFamilies,
             long windowSeconds,
             double decayPerSecond,
             long alertCooldownSeconds,
@@ -180,7 +180,7 @@ public record AntiBaritoneConfig(
 
     public static AntiBaritoneConfig defaults() {
         return new AntiBaritoneConfig(
-                1,
+                2,
                 true,
                 new Evaluation(2, 2, 18.0, 250, 2000L,
                         List.of("CREATIVE", "SPECTATOR"), true, true, true, true, true, false),
@@ -191,9 +191,10 @@ public record AntiBaritoneConfig(
                         new PitchLeveling(true, 0.5, 8, -20.0, 10.0, 0.35, 15_000L),
                         new HeadingGrid(true, 1.0, 60, 0.72, 0.6, 2, 8.0, 15_000L),
                         new RotationNoise(true, 1.0, 100, 3.0, -0.25, 15_000L),
-                        new PathAim(true, 1.5, 60, 8.0, 0.12, 6.0, 3, 0.85, 2, 60_000L, 15_000L)
+                        new PathAim(true, 1.5, 60, 8.0, 0.12, 6.0, 10, 0.90, 2, 15_000L)
                 ),
                 new Scoring(1.75, 2, List.of("block-aim", "placement-aim", "traverse-pitch", "path-aim"),
+                        List.of("pitch-leveling"),
                         90L, 0.002, 120L, false, 12.0, "kick %player% [AntiBaritone] Automation detected"),
                 new Alerts(true, "antibaritone.alerts", true),
                 new Integrations(new Grim(true, false)),

@@ -4,6 +4,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
 import java.io.StringReader;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -19,6 +20,10 @@ class ConfigLoaderTest {
         assertEquals(defaults.scoring().alertThreshold(), config.scoring().alertThreshold(), 1e-9);
         assertEquals(defaults.families().blockAim().requiredTargets(), config.families().blockAim().requiredTargets());
         assertEquals(defaults.evaluation().intervalTicks(), config.evaluation().intervalTicks());
+        assertEquals(2, config.configVersion());
+        assertEquals(10, config.families().pathAim().minTargets());
+        assertEquals(0.90, config.families().pathAim().minRatio(), 1e-9);
+        assertEquals(List.of("pitch-leveling"), config.scoring().supportingFamilies());
         assertTrue(config.enabled());
     }
 
@@ -42,6 +47,7 @@ class ConfigLoaderTest {
                   alert-threshold: 9.5
                   min-families: 3
                   high-confidence-families: [BLOCK-AIM]
+                  supporting-families: [ROTATION-NOISE]
                   punish:
                     enabled: true
                     threshold: 30
@@ -59,6 +65,7 @@ class ConfigLoaderTest {
         assertEquals(9.5, config.scoring().alertThreshold(), 1e-9);
         assertEquals(3, config.scoring().minFamilies());
         assertEquals("block-aim", config.scoring().highConfidenceFamilies().get(0));
+        assertEquals("rotation-noise", config.scoring().supportingFamilies().get(0));
         assertTrue(config.scoring().punishEnabled());
         assertEquals(30.0, config.scoring().punishThreshold(), 1e-9);
     }
@@ -91,11 +98,77 @@ class ConfigLoaderTest {
             assertEquals(defaults.scoring().decayPerSecond(), config.scoring().decayPerSecond(), 1e-9);
             assertTrue(config.families().headingGrid().enabled());
             assertEquals(defaults.families().pathAim().minRatio(), config.families().pathAim().minRatio(), 1e-9);
+            assertEquals(defaults.families().pathAim().minTargets(), config.families().pathAim().minTargets());
+            assertEquals(defaults.scoring().supportingFamilies(), config.scoring().supportingFamilies());
             assertEquals(defaults.families().pitchLeveling().cooldownMillis(),
                     config.families().pitchLeveling().cooldownMillis());
         } catch (java.io.IOException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    @Test
+    void migratesVersionOneConfigAndPreservesCustomValues() {
+        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader("""
+                config-version: 1
+                families:
+                  path-aim:
+                    min-ratio: 0.85
+                    min-targets: 3
+                    window-millis: 60000
+                scoring:
+                  high-confidence-families: [block-aim]
+                """));
+        assertTrue(ConfigMigrations.migrate(yaml));
+        assertEquals(2, yaml.getInt("config-version"));
+        assertEquals(0.90, yaml.getDouble("families.path-aim.min-ratio"), 1e-9);
+        assertEquals(10, yaml.getInt("families.path-aim.min-targets"));
+        assertFalse(yaml.contains("families.path-aim.window-millis"));
+        assertEquals(List.of("pitch-leveling"), yaml.getStringList("scoring.supporting-families"));
+        assertFalse(ConfigMigrations.migrate(yaml), "a migrated config must not be rewritten again");
+    }
+
+    @Test
+    void migrationWritesNewKeysEvenWhenBundledDefaultsContainThem() throws java.io.IOException {
+        YamlConfiguration bundled = YamlConfiguration.loadConfiguration(new java.io.InputStreamReader(
+                getClass().getResourceAsStream("/config.yml"), java.nio.charset.StandardCharsets.UTF_8));
+        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader("""
+                config-version: 1
+                families:
+                  path-aim:
+                    min-ratio: 0.85
+                    min-targets: 3
+                """));
+        yaml.setDefaults(bundled);
+        assertTrue(ConfigMigrations.migrate(yaml));
+        java.nio.file.Path temp = java.nio.file.Files.createTempFile("antibaritone-migration-", ".yml");
+        try {
+            yaml.save(temp.toFile());
+            YamlConfiguration reread = YamlConfiguration.loadConfiguration(temp.toFile());
+            assertEquals(List.of("pitch-leveling"), reread.getStringList("scoring.supporting-families"));
+            assertEquals(0.90, reread.getDouble("families.path-aim.min-ratio"), 1e-9);
+            assertEquals(10, reread.getInt("families.path-aim.min-targets"));
+        } finally {
+            java.nio.file.Files.deleteIfExists(temp);
+        }
+    }
+
+    @Test
+    void migrationKeepsAdministratorOverrides() {
+        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader("""
+                config-version: 1
+                families:
+                  path-aim:
+                    min-ratio: 0.88
+                    min-targets: 5
+                scoring:
+                  supporting-families: [rotation-noise]
+                """));
+        assertTrue(ConfigMigrations.migrate(yaml));
+        assertEquals(0.88, yaml.getDouble("families.path-aim.min-ratio"), 1e-9);
+        assertEquals(5, yaml.getInt("families.path-aim.min-targets"));
+        assertEquals(List.of("rotation-noise"), yaml.getStringList("scoring.supporting-families"));
+        assertEquals(2, yaml.getInt("config-version"));
     }
 
     @Test

@@ -26,23 +26,46 @@ class AlertPolicyTest {
         AntiBaritoneConfig config = AntiBaritoneConfig.defaults();
         Assessment assessment = new Assessment();
         assessment.addStrike("block-aim", 1.5, SECOND, "4 precise mining targets");
-        assessment.addStrike("pitch-leveling", 0.5, SECOND + SECOND, "8 ticks");
+        assessment.addStrike("heading-grid", 1.0, SECOND + SECOND, "90% of 60 moving ticks");
         AlertPolicy.Decision decision = AlertPolicy.evaluate(config, assessment, SECOND + 2 * SECOND);
         assertTrue(decision.alert());
         assertEquals(2, decision.families());
         assertEquals("4 precise mining targets", decision.detail());
         assertEquals(2, decision.strikes().size());
         assertTrue(decision.strikes().stream().anyMatch(strike -> strike.family().equals("block-aim")));
-        assertTrue(decision.strikes().stream().anyMatch(strike -> strike.family().equals("pitch-leveling")));
+        assertTrue(decision.strikes().stream().anyMatch(strike -> strike.family().equals("heading-grid")));
     }
 
     @Test
     void pathAimCountsAsHighConfidence() {
         AntiBaritoneConfig config = AntiBaritoneConfig.defaults();
         Assessment assessment = new Assessment();
-        assessment.addStrike("path-aim", 1.5, SECOND, "87% of 60 moving ticks");
-        assessment.addStrike("pitch-leveling", 0.5, SECOND, "8 ticks");
+        assessment.addStrike("path-aim", 1.5, SECOND, "95% of 60 moving ticks");
+        assessment.addStrike("rotation-noise", 1.0, SECOND, "white-noise aim");
         assertTrue(AlertPolicy.evaluate(config, assessment, SECOND + SECOND).alert());
+    }
+
+    @Test
+    void supportingFamilyAloneCannotCompleteAnAlert() {
+        AntiBaritoneConfig config = AntiBaritoneConfig.defaults();
+        Assessment assessment = new Assessment();
+        assessment.addStrike("path-aim", 1.5, SECOND, "85% of 60 moving ticks");
+        assessment.addStrike("pitch-leveling", 0.5, SECOND, "8 ticks");
+        AlertPolicy.Decision decision = AlertPolicy.evaluate(config, assessment, SECOND + SECOND);
+        assertFalse(decision.alert(), "pitch-leveling is supporting evidence and must not satisfy min-families");
+    }
+
+    @Test
+    void supportingFamilyStillContributesWhenAnIndependentFamilyAgrees() {
+        AntiBaritoneConfig config = AntiBaritoneConfig.defaults();
+        Assessment assessment = new Assessment();
+        assessment.addStrike("path-aim", 1.5, SECOND, "95% of 60 moving ticks");
+        assessment.addStrike("pitch-leveling", 0.5, SECOND, "8 ticks");
+        assessment.addStrike("heading-grid", 1.0, SECOND, "90% of 60 moving ticks");
+        AlertPolicy.Decision decision = AlertPolicy.evaluate(config, assessment, SECOND + SECOND);
+        assertTrue(decision.alert());
+        assertEquals(3, decision.families());
+        assertTrue(decision.strikes().stream().anyMatch(strike -> strike.family().equals("pitch-leveling")));
     }
 
     @Test

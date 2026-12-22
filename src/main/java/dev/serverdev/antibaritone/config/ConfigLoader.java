@@ -132,7 +132,6 @@ public final class ConfigLoader {
                 intVal(pa2, "min-targets", dPath.minTargets(), 1, 100),
                 doubleVal(pa2, "min-ratio", dPath.minRatio(), 0.1, 1.0),
                 intVal(pa2, "min-heading-bins", dPath.minHeadingBins(), 1, 8),
-                longVal(pa2, "window-millis", dPath.windowMillis(), 1000, 600_000),
                 longVal(pa2, "cooldown-millis", dPath.cooldownMillis(), 1000, 600_000)
         );
 
@@ -145,6 +144,7 @@ public final class ConfigLoader {
                 doubleVal(sc, "alert-threshold", dSc.alertThreshold(), 0.1, 1000.0),
                 intVal(sc, "min-families", dSc.minFamilies(), 1, 10),
                 lowerList(stringList(sc, "high-confidence-families", dSc.highConfidenceFamilies())),
+                lowerList(stringList(sc, "supporting-families", dSc.supportingFamilies())),
                 longVal(sc, "window-seconds", dSc.windowSeconds(), 5, 3600),
                 doubleVal(sc, "decay-per-second", dSc.decayPerSecond(), 0.0, 100.0),
                 longVal(sc, "alert-cooldown-seconds", dSc.alertCooldownSeconds(), 0, 86400),
