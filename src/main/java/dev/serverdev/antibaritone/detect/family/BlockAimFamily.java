@@ -26,8 +26,13 @@ public final class BlockAimFamily implements Family {
     public static final String ID = "block-aim";
 
     private static final long MAX_ACTION_DELAY_NANOS = 150_000_000L;
+    private static final int PRECISION_CAPACITY = 2048;
 
     private TargetWindow targets = new TargetWindow(128);
+    private final long[] digTimes = new long[PRECISION_CAPACITY];
+    private final boolean[] digPrecise = new boolean[PRECISION_CAPACITY];
+    private int digCursor;
+    private int digCount;
     private final ActionSample action = new ActionSample();
 
     private long lastActionSeq = -1L;
@@ -103,6 +108,7 @@ public final class BlockAimFamily implements Family {
         if (horizontal < 1.0E-4) {
             return;
         }
+        int digSlot = recordDig(ctx.nowNano());
         double expectedYaw = Angles.yawTo(eyeX, eyeZ, centerX, centerZ);
         double expectedPitch = Angles.pitchTo(eyeY, centerY, horizontal);
         double yawError = Angles.absDelta(expectedYaw, yaw);
@@ -113,6 +119,9 @@ public final class BlockAimFamily implements Family {
         double yawTolerance = cfg.yawToleranceDeg() + quantisation;
         double pitchTolerance = cfg.pitchToleranceDeg() + quantisation;
         if (yawError > yawTolerance || pitchError > pitchTolerance) {
+            return;
+        }
+        if (aimsAtFaceCentre(action.face(), eyeX, eyeY, eyeZ, centerX, centerY, centerZ, yaw, pitch, step)) {
             return;
         }
 
@@ -134,16 +143,87 @@ public final class BlockAimFamily implements Family {
         }
 
         precise++;
+        digPrecise[digSlot] = true;
         String key = action.blockKey();
         if (targets.contains(key)) {
             return;
         }
         int distinct = targets.add(key, ctx.nowNano(), cfg.windowMillis() * 1_000_000L);
-        if (distinct >= cfg.requiredTargets()) {
+        if (distinct >= cfg.requiredTargets()
+                && precisionRatio(ctx.nowNano(), cfg.windowMillis() * 1_000_000L) >= cfg.minPrecisionRatio()) {
             fired++;
             ctx.strike(ID, cfg.weight(), distinct + " precise mining targets");
             targets.clear();
         }
+    }
+
+    private int recordDig(long nano) {
+        int slot = digCursor;
+        digTimes[slot] = nano;
+        digPrecise[slot] = false;
+        digCursor = (digCursor + 1) % PRECISION_CAPACITY;
+        if (digCount < PRECISION_CAPACITY) {
+            digCount++;
+        }
+        return slot;
+    }
+
+    private double precisionRatio(long nowNano, long windowNanos) {
+        int total = 0;
+        int preciseInWindow = 0;
+        for (int i = 0; i < digCount; i++) {
+            int slot = (digCursor - 1 - i + PRECISION_CAPACITY) % PRECISION_CAPACITY;
+            if (nowNano - digTimes[slot] > windowNanos) {
+                break;
+            }
+            total++;
+            if (digPrecise[slot]) {
+                preciseInWindow++;
+            }
+        }
+        return total == 0 ? 0.0 : preciseInWindow / (double) total;
+    }
+
+    /**
+     * True when the look is better explained by aiming at the centre of the clicked block face than
+     * at the block centre. A human mining a head-height block from several blocks away aims at the
+     * face centre, which differs from the block-centre ray by only a fraction of a degree; when that
+     * difference exceeds the mouse resolution, the two hypotheses are distinguishable.
+     */
+    private static boolean aimsAtFaceCentre(int face, double eyeX, double eyeY, double eyeZ,
+                                            double centreX, double centreY, double centreZ,
+                                            double yaw, double pitch, double step) {
+        double faceX = centreX;
+        double faceY = centreY;
+        double faceZ = centreZ;
+        switch (face) {
+            case 0 -> faceY -= 0.5;
+            case 1 -> faceY += 0.5;
+            case 2 -> faceZ -= 0.5;
+            case 3 -> faceZ += 0.5;
+            case 4 -> faceX -= 0.5;
+            case 5 -> faceX += 0.5;
+            default -> {
+                return false;
+            }
+        }
+        double faceHorizontal = Angles.horizontalDistance(eyeX, eyeZ, faceX, faceZ);
+        if (faceHorizontal < 1.0E-4) {
+            return false;
+        }
+        double centreHorizontal = Angles.horizontalDistance(eyeX, eyeZ, centreX, centreZ);
+        double centreYaw = Angles.yawTo(eyeX, eyeZ, centreX, centreZ);
+        double centrePitch = Angles.pitchTo(eyeY, centreY, centreHorizontal);
+        double faceYaw = Angles.yawTo(eyeX, eyeZ, faceX, faceZ);
+        double facePitch = Angles.pitchTo(eyeY, faceY, faceHorizontal);
+        double separation = Math.hypot(Angles.absDelta(centreYaw, faceYaw),
+                Math.abs(centrePitch - facePitch));
+        if (separation <= step * 0.5) {
+            return false;
+        }
+        double centreError = Math.hypot(Angles.absDelta(centreYaw, yaw), Math.abs(centrePitch - pitch));
+        double faceError = Math.hypot(Angles.absDelta(faceYaw, yaw), Math.abs(facePitch - pitch));
+        return faceError < centreError;
     }
 
     @Override
@@ -161,6 +241,10 @@ private void ensureTargetCapacity(int capacity) {
     public void reset() {
         lastActionSeq = -1L;
         targets.clear();
+        digCursor = 0;
+        digCount = 0;
+        java.util.Arrays.fill(digTimes, 0L);
+        java.util.Arrays.fill(digPrecise, false);
         evaluated = 0L;
         precise = 0L;
         fired = 0L;

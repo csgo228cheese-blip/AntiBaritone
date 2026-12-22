@@ -1,6 +1,6 @@
 # AntiBaritone configuration
 # config-version is managed by the plugin. Do not change it manually.
-config-version: 2
+config-version: 3
 
 # Messages locale: en_EN (default) or ru_RU. Uses messages.yml / messages_ru_RU.yml.
 language: en_EN
@@ -70,6 +70,10 @@ families:
     # Distinct block centres that must be hit precisely before a strike.
     required-targets: 4
     max-targets: 48
+    # Minimum share of eligible digs in the window that must be precise. A player
+    # mining many blocks only crosses the narrow centre-aim band occasionally; Baritone
+    # aims at the centre for essentially every block it breaks.
+    min-precision-ratio: 0.25
     # Accept a target only when the previous look was either already on the
     # centre (held aim) or at least snap-previous-error-deg away (snap).
     require-snap: true
@@ -123,6 +127,9 @@ families:
     heading-tolerance-deg: 0.6
     min-heading-bins: 2
     min-moving-distance: 8.0
+    # Maximum tick span of the 60 moving samples. Continuous pathfinding covers 60
+    # samples in about 60-85 ticks; intermittent building with pauses spans far more.
+    max-span-ticks: 120
     cooldown-millis: 15000
 
   # Per-tick aim noise with the statistical shape of Baritone's humanisation: large amplitude and a
@@ -153,6 +160,8 @@ families:
     # 95-100%; ordinary straight walking peaks around 85%.
     min-ratio: 0.90
     min-heading-bins: 2
+    # Maximum tick span of the 60 moving samples (see heading-grid.max-span-ticks).
+    max-span-ticks: 120
     cooldown-millis: 15000
 
 # How independent strikes become an alert.

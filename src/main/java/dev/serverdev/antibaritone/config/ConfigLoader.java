@@ -51,6 +51,7 @@ public final class ConfigLoader {
                 longVal(ba, "window-millis", dBa.windowMillis(), 1000, 600_000),
                 intVal(ba, "required-targets", dBa.requiredTargets(), 1, 100),
                 intVal(ba, "max-targets", dBa.maxTargets(), 1, 500),
+                doubleVal(ba, "min-precision-ratio", dBa.minPrecisionRatio(), 0.0, 1.0),
                 boolVal(ba, "require-snap", dBa.requireSnap()),
                 doubleVal(ba, "snap-previous-error-deg", dBa.snapPreviousErrorDeg(), 0.0, 90.0)
         );
@@ -106,6 +107,7 @@ public final class ConfigLoader {
                 doubleVal(hg, "heading-tolerance-deg", dHg.headingToleranceDeg(), 0.05, 10.0),
                 intVal(hg, "min-heading-bins", dHg.minHeadingBins(), 1, 8),
                 doubleVal(hg, "min-moving-distance", dHg.minMovingDistance(), 1.0, 200.0),
+                intVal(hg, "max-span-ticks", dHg.maxSpanTicks(), 10, 10_000),
                 longVal(hg, "cooldown-millis", dHg.cooldownMillis(), 1000, 600_000)
         );
 
@@ -132,6 +134,7 @@ public final class ConfigLoader {
                 intVal(pa2, "min-targets", dPath.minTargets(), 1, 100),
                 doubleVal(pa2, "min-ratio", dPath.minRatio(), 0.1, 1.0),
                 intVal(pa2, "min-heading-bins", dPath.minHeadingBins(), 1, 8),
+                intVal(pa2, "max-span-ticks", dPath.maxSpanTicks(), 10, 10_000),
                 longVal(pa2, "cooldown-millis", dPath.cooldownMillis(), 1000, 600_000)
         );
 

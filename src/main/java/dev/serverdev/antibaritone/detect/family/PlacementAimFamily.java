@@ -117,6 +117,7 @@ public final class PlacementAimFamily implements Family {
         }
 
         precise++;
+        session.notePrecisePlacement(record.tick());
         String key = record.placedKey();
         if (targets.contains(key)) {
             return;

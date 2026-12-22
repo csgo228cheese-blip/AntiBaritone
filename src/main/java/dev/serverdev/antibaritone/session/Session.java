@@ -17,6 +17,14 @@ import java.util.UUID;
  */
 public final class Session {
 
+    /**
+     * Movement families do not judge a player who has just placed a normal (non-canonical) block:
+     * building straight lines is geometrically identical to pathfinding, and Baritone's own builder is
+     * recognised by {@code placement-aim} (canonical quarter-height placements), which disables this
+     * suppression.
+     */
+    public static final int PLACEMENT_SUPPRESSION_TICKS = 20;
+
     private final UUID uuid;
     private final String name;
     private final RotationRing rotations = new RotationRing();
@@ -44,6 +52,8 @@ public final class Session {
     private volatile boolean bedrock;
     private volatile int inputFlags;
     private volatile int inputTick;
+    private volatile int lastPlaceActionTick = -1;
+    private volatile int lastPrecisePlacementTick = -1;
 
     private final java.util.ArrayDeque<PlacementRecord> placements = new java.util.ArrayDeque<>(16);
 
@@ -148,6 +158,36 @@ public final class Session {
 
     public void setBedrock(boolean bedrock) {
         this.bedrock = bedrock;
+    }
+
+    /** Records a confirmed block placement (main thread). */
+    public void notePlaceAction(int tick) {
+        if (tick > lastPlaceActionTick) {
+            lastPlaceActionTick = tick;
+        }
+    }
+
+    /** Records a placement that matched Baritone's canonical quarter-height geometry. */
+    public void notePrecisePlacement(int tick) {
+        if (tick > lastPrecisePlacementTick) {
+            lastPrecisePlacementTick = tick;
+        }
+    }
+
+    /**
+     * True while the player is in an ordinary building action: a block was placed recently and the
+     * placement was not a canonical Baritone placement. Movement families stay silent during that time.
+     */
+    public boolean placementSuppressesMovement(int currentTick) {
+        int placed = lastPlaceActionTick;
+        if (placed < 0) {
+            return false;
+        }
+        int age = currentTick - placed;
+        if (age < 0 || age > PLACEMENT_SUPPRESSION_TICKS) {
+            return false;
+        }
+        return lastPrecisePlacementTick < placed;
     }
 
     /** Bit flags of the last {@code PLAYER_INPUT} packet; see {@link InputFlags}. */
@@ -286,6 +326,8 @@ public final class Session {
         placements.clear();
         lastSensitivitySeq = -1L;
         sensitivityHasPrev = false;
+        lastPlaceActionTick = -1;
+        lastPrecisePlacementTick = -1;
         for (Family family : families) {
             family.reset();
         }

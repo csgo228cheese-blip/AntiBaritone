@@ -141,6 +141,7 @@ public final class PlayerListener implements Listener {
                 session.rotations().head() - 1L, session.positions().head() - 1L,
                 now, plugin.currentTick(), player.isSneaking());
         session.addPlacement(record);
+        session.notePlaceAction(record.tick());
         plugin.recorder().placement(session, record);
     }
 }

@@ -20,9 +20,12 @@ class ConfigLoaderTest {
         assertEquals(defaults.scoring().alertThreshold(), config.scoring().alertThreshold(), 1e-9);
         assertEquals(defaults.families().blockAim().requiredTargets(), config.families().blockAim().requiredTargets());
         assertEquals(defaults.evaluation().intervalTicks(), config.evaluation().intervalTicks());
-        assertEquals(2, config.configVersion());
+        assertEquals(3, config.configVersion());
         assertEquals(10, config.families().pathAim().minTargets());
         assertEquals(0.90, config.families().pathAim().minRatio(), 1e-9);
+        assertEquals(120, config.families().pathAim().maxSpanTicks());
+        assertEquals(120, config.families().headingGrid().maxSpanTicks());
+        assertEquals(0.25, config.families().blockAim().minPrecisionRatio(), 1e-9);
         assertEquals(List.of("pitch-leveling"), config.scoring().supportingFamilies());
         assertTrue(config.enabled());
     }
@@ -120,9 +123,12 @@ class ConfigLoaderTest {
                   high-confidence-families: [block-aim]
                 """));
         assertTrue(ConfigMigrations.migrate(yaml));
-        assertEquals(2, yaml.getInt("config-version"));
+        assertEquals(3, yaml.getInt("config-version"));
         assertEquals(0.90, yaml.getDouble("families.path-aim.min-ratio"), 1e-9);
         assertEquals(10, yaml.getInt("families.path-aim.min-targets"));
+        assertEquals(120, yaml.getInt("families.path-aim.max-span-ticks"));
+        assertEquals(120, yaml.getInt("families.heading-grid.max-span-ticks"));
+        assertEquals(0.25, yaml.getDouble("families.block-aim.min-precision-ratio"), 1e-9);
         assertFalse(yaml.contains("families.path-aim.window-millis"));
         assertEquals(List.of("pitch-leveling"), yaml.getStringList("scoring.supporting-families"));
         assertFalse(ConfigMigrations.migrate(yaml), "a migrated config must not be rewritten again");
@@ -148,6 +154,9 @@ class ConfigLoaderTest {
             assertEquals(List.of("pitch-leveling"), reread.getStringList("scoring.supporting-families"));
             assertEquals(0.90, reread.getDouble("families.path-aim.min-ratio"), 1e-9);
             assertEquals(10, reread.getInt("families.path-aim.min-targets"));
+            assertEquals(120, reread.getInt("families.path-aim.max-span-ticks"));
+            assertEquals(120, reread.getInt("families.heading-grid.max-span-ticks"));
+            assertEquals(0.25, reread.getDouble("families.block-aim.min-precision-ratio"), 1e-9);
         } finally {
             java.nio.file.Files.deleteIfExists(temp);
         }
@@ -168,7 +177,25 @@ class ConfigLoaderTest {
         assertEquals(0.88, yaml.getDouble("families.path-aim.min-ratio"), 1e-9);
         assertEquals(5, yaml.getInt("families.path-aim.min-targets"));
         assertEquals(List.of("rotation-noise"), yaml.getStringList("scoring.supporting-families"));
-        assertEquals(2, yaml.getInt("config-version"));
+        assertEquals(3, yaml.getInt("config-version"));
+    }
+
+    @Test
+    void migratesVersionTwoConfigAddingGuardsAndKeepingOverrides() {
+        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader("""
+                config-version: 2
+                families:
+                  block-aim:
+                    min-precision-ratio: 0.4
+                  path-aim:
+                    max-span-ticks: 90
+                """));
+        assertTrue(ConfigMigrations.migrate(yaml));
+        assertEquals(3, yaml.getInt("config-version"));
+        assertEquals(0.4, yaml.getDouble("families.block-aim.min-precision-ratio"), 1e-9);
+        assertEquals(90, yaml.getInt("families.path-aim.max-span-ticks"));
+        assertEquals(120, yaml.getInt("families.heading-grid.max-span-ticks"));
+        assertFalse(ConfigMigrations.migrate(yaml));
     }
 
     @Test

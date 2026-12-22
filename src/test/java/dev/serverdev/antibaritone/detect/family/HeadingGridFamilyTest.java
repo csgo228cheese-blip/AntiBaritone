@@ -97,6 +97,82 @@ class HeadingGridFamilyTest {
     }
 
     @Test
+    void ignoresIntermittentGridAlignedWalkingAcrossLongPauses() {
+        HeadingGridFamily family = new HeadingGridFamily();
+        Session session = Fixture.session(family);
+        long nano = Fixture.BASE_NANO;
+        int tick = 1;
+        double x = 0.5;
+        double z = 0.5;
+        session.onPosition(x, -60.0, z, nano, tick++, true);
+        family.evaluate(Fixture.context(session, nano, tick));
+        nano += 50_000_000L;
+        for (int burst = 0; burst < 6; burst++) {
+            double dx = (burst % 2 == 0) ? 0.2 : -0.2;
+            for (int i = 0; i < 12; i++) {
+                x += dx;
+                session.onPosition(x, -60.0, z, nano, tick++, true);
+                family.evaluate(Fixture.context(session, nano, tick));
+                nano += 50_000_000L;
+            }
+            tick += 20;
+            nano += 1_000_000_000L;
+        }
+        assertEquals(0, session.assessment().strikeCount(),
+                "building pauses stretch 60 moving samples beyond the allowed span");
+    }
+
+    @Test
+    void ignoresGridMovementRightAfterAnOrdinaryBlockPlacement() {
+        HeadingGridFamily family = new HeadingGridFamily();
+        Session session = Fixture.session(family);
+        long nano = Fixture.BASE_NANO;
+        int tick = 1;
+        runFiringPath(session, family, nano, tick, false);
+        assertEquals(0, session.assessment().strikeCount(),
+                "ordinary block placement must pause movement evidence");
+    }
+
+    @Test
+    void keepsGridMovementEvidenceAfterACanonicalBaritonePlacement() {
+        HeadingGridFamily family = new HeadingGridFamily();
+        Session session = Fixture.session(family);
+        long nano = Fixture.BASE_NANO;
+        int tick = 1;
+        runFiringPath(session, family, nano, tick, true);
+        assertEquals(1, session.assessment().strikeCount(),
+                "a canonical placement-aim placement is Baritone's builder and must not suppress");
+    }
+
+    private static void runFiringPath(Session session, HeadingGridFamily family, long nano, int tick,
+                                      boolean canonicalPlacement) {
+        double x = 0.5;
+        double z = 0.5;
+        session.onPosition(x, -60.0, z, nano, tick++, true);
+        family.evaluate(Fixture.context(session, nano, tick));
+        nano += 50_000_000L;
+        for (int i = 0; i < 60; i++) {
+            if (i < 30) {
+                x += 0.2;
+                z += 0.2;
+            } else if (i < 50) {
+                x += 0.2;
+            } else {
+                z -= 0.2;
+            }
+            if (i == 59) {
+                session.notePlaceAction(tick);
+                if (canonicalPlacement) {
+                    session.notePrecisePlacement(tick);
+                }
+            }
+            session.onPosition(x, -60.0, z, nano, tick++, true);
+            family.evaluate(Fixture.context(session, nano, tick));
+            nano += 50_000_000L;
+        }
+    }
+
+    @Test
     void ignoresGridAlignedMovementPinnedAgainstAWall() {
         HeadingGridFamily family = new HeadingGridFamily();
         Session session = Fixture.session(family);

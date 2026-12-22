@@ -93,6 +93,97 @@ class PathAimFamilyTest {
     }
 
     @Test
+    void ignoresIntermittentWalkingAcrossLongPauses() {
+        PathAimFamily family = new PathAimFamily();
+        Session session = Fixture.session(family);
+        long nano = Fixture.BASE_NANO;
+        int tick = 1;
+        double x = 0.5;
+        double z = 0.5;
+        session.onPosition(x, -60.0, z, nano, tick++, true);
+        family.evaluate(Fixture.context(session, nano, tick));
+        nano += 50_000_000L;
+        // Building-style movement: short straight bursts separated by idle pauses. The 60 moving
+        // samples then span far more than max-span-ticks (120), unlike continuous pathfinding.
+        int[][] bursts = {{20, 1}, {10, -1}, {20, 1}, {10, -1}, {20, 1}, {10, -1}};
+        for (int[] burst : bursts) {
+            for (int i = 0; i < burst[0]; i++) {
+                z += 0.2 * burst[1];
+                session.onPosition(x, -60.0, z, nano, tick++, true);
+                family.evaluate(Fixture.context(session, nano, tick));
+                nano += 50_000_000L;
+            }
+            tick += 20;
+            nano += 1_000_000_000L;
+        }
+        assertEquals(0, session.assessment().strikeCount(),
+                "a moving window stretched over long pauses is not continuous pathfinding");
+    }
+
+    @Test
+    void ignoresMovementRightAfterAnOrdinaryBlockPlacement() {
+        PathAimFamily family = new PathAimFamily();
+        Session session = Fixture.session(family);
+        long nano = Fixture.BASE_NANO;
+        int tick = 1;
+        double x = 0.5;
+        double z = 0.5;
+        session.onPosition(x, -60.0, z, nano, tick++, true);
+        family.evaluate(Fixture.context(session, nano, tick));
+        nano += 50_000_000L;
+        for (int i = 0; i < 60; i++) {
+            if (i < 30) {
+                x += 0.2;
+                z += 0.2;
+            } else if (i < 50) {
+                x += 0.2;
+            } else {
+                z -= 0.2;
+            }
+            if (i == 59) {
+                session.notePlaceAction(tick);
+            }
+            session.onPosition(x, -60.0, z, nano, tick++, true);
+            family.evaluate(Fixture.context(session, nano, tick));
+            nano += 50_000_000L;
+        }
+        assertEquals(0, session.assessment().strikeCount(),
+                "ordinary block placement must pause movement evidence");
+    }
+
+    @Test
+    void keepsMovementEvidenceAfterACanonicalBaritonePlacement() {
+        PathAimFamily family = new PathAimFamily();
+        Session session = Fixture.session(family);
+        long nano = Fixture.BASE_NANO;
+        int tick = 1;
+        double x = 0.5;
+        double z = 0.5;
+        session.onPosition(x, -60.0, z, nano, tick++, true);
+        family.evaluate(Fixture.context(session, nano, tick));
+        nano += 50_000_000L;
+        for (int i = 0; i < 60; i++) {
+            if (i < 30) {
+                x += 0.2;
+                z += 0.2;
+            } else if (i < 50) {
+                x += 0.2;
+            } else {
+                z -= 0.2;
+            }
+            if (i == 59) {
+                session.notePlaceAction(tick);
+                session.notePrecisePlacement(tick);
+            }
+            session.onPosition(x, -60.0, z, nano, tick++, true);
+            family.evaluate(Fixture.context(session, nano, tick));
+            nano += 50_000_000L;
+        }
+        assertEquals(1, session.assessment().strikeCount(),
+                "a canonical placement-aim placement is Baritone's builder and must not suppress");
+    }
+
+    @Test
     void ignoresOscillatingWalkOverFewCentres() {
         PathAimFamily family = new PathAimFamily();
         Session session = Fixture.session(family);

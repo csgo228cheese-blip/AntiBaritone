@@ -159,13 +159,16 @@ public final class RecordReplay {
                         (float) number(line, "cx", 0), (float) number(line, "cy", 0),
                         (float) number(line, "cz", 0), nano, tick);
             }
-            case "place" -> session.addPlacement(new dev.serverdev.antibaritone.session.PlacementRecord(
-                    (int) number(line, "ax", 0), (int) number(line, "ay", 0), (int) number(line, "az", 0),
-                    (int) number(line, "px", 0), (int) number(line, "py", 0), (int) number(line, "pz", 0),
-                    (float) number(line, "cx", 0), (float) number(line, "cy", 0), (float) number(line, "cz", 0),
-                    line.contains("\"cx\""),
-                    session.rotations().head() - 1L, session.positions().head() - 1L,
-                    nano, tick, false));
+            case "place" -> {
+                session.addPlacement(new dev.serverdev.antibaritone.session.PlacementRecord(
+                        (int) number(line, "ax", 0), (int) number(line, "ay", 0), (int) number(line, "az", 0),
+                        (int) number(line, "px", 0), (int) number(line, "py", 0), (int) number(line, "pz", 0),
+                        (float) number(line, "cx", 0), (float) number(line, "cy", 0), (float) number(line, "cz", 0),
+                        line.contains("\"cx\""),
+                        session.rotations().head() - 1L, session.positions().head() - 1L,
+                        nano, tick, false));
+                session.notePlaceAction(tick);
+            }
             default -> {
             }
         }

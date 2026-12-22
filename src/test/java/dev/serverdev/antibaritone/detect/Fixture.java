@@ -30,6 +30,12 @@ public final class Fixture {
         return context(session, view(), AntiBaritoneConfig.defaults(), nowNano);
     }
 
+    public static EvalContext context(Session session, long nowNano, int tick) {
+        PlayerView view = new PlayerView("TestPlayer", 1.62, false, false, false, false, false,
+                false, false, false, false, false, 10, true, 20.0, tick);
+        return context(session, view, AntiBaritoneConfig.defaults(), nowNano);
+    }
+
     public static EvalContext context(Session session, PlayerView view, AntiBaritoneConfig config, long nowNano) {
         EvalContext context = new EvalContext();
         context.set(session, view, config, nowNano);

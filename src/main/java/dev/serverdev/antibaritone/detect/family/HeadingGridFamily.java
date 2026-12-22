@@ -37,6 +37,7 @@ public final class HeadingGridFamily implements Family {
     private boolean[] quantised = new boolean[0];
     private int[] bins = new int[0];
     private double[] distances = new double[0];
+    private int[] ticks = new int[0];
     private int capacity;
     private int cursor;
     private int count;
@@ -69,6 +70,12 @@ public final class HeadingGridFamily implements Family {
             return;
         }
         if (ctx.confined()) {
+            clearWindow();
+            lastPositionSeq = ctx.session().positions().head();
+            hasPrevious = false;
+            return;
+        }
+        if (ctx.session().placementSuppressesMovement(ctx.player().tick())) {
             clearWindow();
             lastPositionSeq = ctx.session().positions().head();
             hasPrevious = false;
@@ -120,6 +127,7 @@ public final class HeadingGridFamily implements Family {
         quantised[cursor] = onGrid;
         bins[cursor] = bin;
         distances[cursor] = distance;
+        ticks[cursor] = current.tick();
         if (onGrid) {
             quantisedCount++;
         }
@@ -127,6 +135,10 @@ public final class HeadingGridFamily implements Family {
         cursor = (cursor + 1) % capacity;
         count++;
 
+        if (count == capacity && current.tick() - ticks[cursor] > cfg.maxSpanTicks()) {
+            clearWindow();
+            return;
+        }
         if (count == capacity && ctx.nowNano() >= nextEligibleNano) {
             double ratio = quantisedCount / (double) capacity;
             int usedBins = countUsedBins();
@@ -238,6 +250,7 @@ public final class HeadingGridFamily implements Family {
         quantised = new boolean[capacity];
         bins = new int[capacity];
         distances = new double[capacity];
+        ticks = new int[capacity];
         cursor = 0;
         count = 0;
         quantisedCount = 0;
@@ -248,6 +261,7 @@ public final class HeadingGridFamily implements Family {
         java.util.Arrays.fill(quantised, false);
         java.util.Arrays.fill(bins, 0);
         java.util.Arrays.fill(distances, 0.0);
+        java.util.Arrays.fill(ticks, 0);
         cursor = 0;
         count = 0;
         quantisedCount = 0;

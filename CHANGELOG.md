@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.2.2
+
+* False-positive fixes for ordinary building/mining, with all real Baritone captures still alerting:
+  * `path-aim` and `heading-grid` clear their evidence during ordinary block placement (a confirmed
+    placement that is not a canonical Baritone quarter-height placement) and require the 60 moving
+    samples to span at most `max-span-ticks` (default 120). Continuous pathfinding covers 60 moving
+    ticks in 60-85 ticks; laying bridges/roads in bursts with pauses spans much longer and no longer
+    accumulates into a strike. Baritone's own builder still counts because its placements match
+    `placement-aim`.
+  * `block-aim` rejects digs whose look is better explained by aiming at the centre of the clicked
+    face (head-height blocks at 4-5 blocks were inside the old pitch tolerance) and requires
+    `min-precision-ratio` (default 0.25) of eligible digs in the window to be precise, so high-volume
+    ordinary mining does not reach the target count by chance.
+* `config-version: 3`; v1/v2 configs are migrated in place, preserving overrides.
+* 88 tests: regression tests for paused/intermittent walking, ordinary vs canonical placements,
+  head-level face-centre mining and rare precise digs, plus all seven Baritone/vanilla replay fixtures.
+
 ## 1.2.1
 
 * False-positive fixes in the movement families, with all real Baritone captures still alerting:

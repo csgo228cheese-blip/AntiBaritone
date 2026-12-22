@@ -26,7 +26,16 @@ centre of the dug block. A target counts when:
   away (a snap), so a one-tick coincidence is rejected.
 
 `required-targets` (default 4) distinct blocks must match inside the window before the family emits a
-strike. A player aiming at the visible face is several degrees off at mining distance and is not counted.
+strike. Two guards keep ordinary mining out of this family:
+
+* **Face-centre rejection.** For a head-height block 4–5 blocks away, the ray to the centre of the
+  visible face is only 0.1–0.25° away from the ray to the block centre, inside the pitch tolerance. The
+  detector compares the actual look against both points using the face carried by `DIG_START`; when the
+  two hypotheses are separated by more than half a mouse step and the look is closer to the face centre,
+  the dig is not counted. Baritone aims at the block centre, so it stays closer to the centre ray.
+* **Precision ratio.** `min-precision-ratio` (default 0.25) is the minimum share of eligible digs in the
+  window that must be precise. A player mining hundreds of blocks per minute crosses the narrow
+  centre-aim band only occasionally; Baritone aims at the centre for essentially every block.
 
 ## `placement-aim` — the quarter-height placement point
 
@@ -84,7 +93,9 @@ with the heading spanning at least 2 of the eight 45° bins. Real Baritone `#got
 95–100% and 12–25 distinct centres per window; an ordinary straight human walk peaks around 85% and
 7 centres (its line can pass near lattice centres by coincidence, but it does not re-aim at a new node
 every block). A player boxed in on both sides of one axis (one-block corridor) is skipped for this
-family.
+family. Like `heading-grid`, it requires the 60 moving samples to span at most `max-span-ticks`
+(default 120) and is cleared while the player is placing ordinary blocks, so intermittent building and
+place-and-walk construction do not accumulate into a pathfinding strike.
 
 ## `rotation-noise` — white-noise aim while moving
 
@@ -112,9 +123,18 @@ Block collision also zeroes the velocity component into a wall, so a player brus
 exactly along a cardinal direction (0/90/180/270°) with no automation at all. Samples that are
 axis-aligned while the player box touches a solid block side are therefore not counted as grid-quantised
 movement (the check probes the world at feet and torso level). Diagonal headings cannot be produced by
-block collision and are never excluded. This family uses positions only, so it is independent of
-`randomLooking`, `freeLook` and `antiCheatCompatibility`; together with `path-aim` it keeps a
-rotation-noise-tuned `#goto` detectable.
+block collision and are never excluded. Two further guards cover ordinary building:
+
+* **Tick span.** The 60 moving samples must span at most `max-span-ticks` (default 120). Continuous
+  pathfinding covers 60 moving ticks in about 60–85 ticks; building in short bursts with pauses stretches
+  the window far beyond that.
+* **Ordinary placements.** While a player has just placed a block that is not a canonical Baritone
+  quarter-height placement (see `placement-aim`), movement evidence is cleared. Laying a straight bridge
+  or road produces the same geometry as pathfinding; Baritone's own builder is recognised by
+  `placement-aim` and is not suppressed.
+
+This family uses positions only, so it is independent of `randomLooking`, `freeLook` and
+`antiCheatCompatibility`; together with `path-aim` it keeps a rotation-noise-tuned `#goto` detectable.
 
 ## Scoring and guards
 
@@ -130,7 +150,8 @@ rotation-noise-tuned `#goto` detectable.
 * Punishment is off by default.
 * Guards: TPS < 18, ping > 250 ms (timing families), 2 s warmup after join/teleport/respawn/world
   change, creative/spectator, vehicles, gliding, swimming, death, Bedrock clients (Floodgate/Geyser),
-  `antibaritone.bypass`.
+  `antibaritone.bypass`. Movement families also ignore wall slides and the 20 ticks after an ordinary
+  (non-canonical) block placement, and require their 60 moving samples to span at most 120 ticks.
 
 ## Known masking settings
 

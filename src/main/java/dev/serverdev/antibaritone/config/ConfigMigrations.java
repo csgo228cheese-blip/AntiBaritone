@@ -11,7 +11,7 @@ import java.util.List;
  */
 public final class ConfigMigrations {
 
-    public static final int CURRENT_VERSION = 2;
+    public static final int CURRENT_VERSION = 3;
 
     private static final double OLD_PATH_MIN_RATIO = 0.85;
     private static final double NEW_PATH_MIN_RATIO = 0.90;
@@ -36,7 +36,23 @@ public final class ConfigMigrations {
             upgradeScoring(config);
             config.set("config-version", 2);
         }
+        if (version < 3) {
+            upgradeVersion3(config);
+            config.set("config-version", 3);
+        }
         return true;
+    }
+
+    private static void upgradeVersion3(FileConfiguration config) {
+        setIfAbsent(config, "families.block-aim.min-precision-ratio", 0.25);
+        setIfAbsent(config, "families.heading-grid.max-span-ticks", 120);
+        setIfAbsent(config, "families.path-aim.max-span-ticks", 120);
+    }
+
+    private static void setIfAbsent(FileConfiguration config, String path, Object value) {
+        if (!hasOwnKey(config, path)) {
+            config.set(path, value);
+        }
     }
 
     private static void upgradePathAim(FileConfiguration config) {

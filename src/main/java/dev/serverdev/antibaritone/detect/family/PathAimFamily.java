@@ -37,6 +37,7 @@ public final class PathAimFamily implements Family {
     private boolean[] hits = new boolean[0];
     private double[] distances = new double[0];
     private int[] bins = new int[0];
+    private int[] ticks = new int[0];
     private String[] targets = new String[0];
     private final Map<String, Integer> targetCounts = new HashMap<>();
     private int capacity;
@@ -71,6 +72,12 @@ public final class PathAimFamily implements Family {
             return;
         }
         if (ctx.confined()) {
+            clearWindow();
+            lastPositionSeq = ctx.session().positions().head();
+            hasPrevious = false;
+            return;
+        }
+        if (ctx.session().placementSuppressesMovement(ctx.player().tick())) {
             clearWindow();
             lastPositionSeq = ctx.session().positions().head();
             hasPrevious = false;
@@ -121,6 +128,7 @@ public final class PathAimFamily implements Family {
         hits[cursor] = target != null;
         distances[cursor] = distance;
         bins[cursor] = bin;
+        ticks[cursor] = current.tick();
         targets[cursor] = target;
         if (target != null) {
             hitCount++;
@@ -130,6 +138,10 @@ public final class PathAimFamily implements Family {
         cursor = (cursor + 1) % capacity;
         count++;
 
+        if (count == capacity && current.tick() - ticks[cursor] > cfg.maxSpanTicks()) {
+            clearWindow();
+            return;
+        }
         if (count == capacity && ctx.nowNano() >= nextEligibleNano) {
             double ratio = hitCount / (double) capacity;
             int distinct = targetCounts.size();
@@ -219,6 +231,7 @@ public final class PathAimFamily implements Family {
         hits = new boolean[capacity];
         distances = new double[capacity];
         bins = new int[capacity];
+        ticks = new int[capacity];
         targets = new String[capacity];
         targetCounts.clear();
         cursor = 0;
@@ -231,6 +244,7 @@ public final class PathAimFamily implements Family {
         java.util.Arrays.fill(hits, false);
         java.util.Arrays.fill(distances, 0.0);
         java.util.Arrays.fill(bins, 0);
+        java.util.Arrays.fill(ticks, 0);
         java.util.Arrays.fill(targets, null);
         targetCounts.clear();
         cursor = 0;
