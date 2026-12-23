@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.2.4
+
+* False-positive fix for legitimate walking along straight aligned bridges/roads while keeping real
+  Baritone pathfinding detected:
+  * `path-aim` and `heading-grid` no longer count 45-degree **bins** (their boundaries sat exactly on
+    the 45-degree multiples, so a straight walk along an axis or diagonal with a tiny mouse quiver hit
+    two bins and reported 53-100% centre hits / 100% grid alignment). Both families now require the
+    **steering micro-jitter** of Baritone's per-tick movement input: heading-delta standard deviation
+    ≥ 0.25°, at least 5 sign reversals and acceleration lag-1 autocorrelation ≤ -0.20. A human holding
+    W has no heading change; smooth mouse steering has positive autocorrelation; a sprint jump is one
+    monotonic turn. Real Baritone `#goto` captures pass the gate in 97-100% of windows.
+  * `path-aim` now selects the nearest centre ahead instead of the one with the smallest perpendicular
+    distance, so collinear centres no longer churn the distinct-target count (live false positives
+    reported 53-60 "centres" in 60 ticks).
+  * `rotation-noise` now catches the default `randomLooking113 = 2` mini-jitter (`min-sd-deg` 3.0 →
+    0.35, lag-1 -0.25 → -0.20); a human walking with the mouse still sends no rotation packets, and
+    smooth mouse turns have positive autocorrelation.
+  * tradeoff: with `randomLooking113 = 0` and `randomLooking = 0` a perfectly straight flat line is
+    geometrically identical to a human walking a bridge centreline, so movement families intentionally
+    do not flag that shape (`real-baritone-jitter-zero.jsonl` is kept as the documented fixture).
+* `config-version: 5`; v1-v4 configs are migrated in place: `min-heading-bins` is removed, the three
+  steering-jitter keys are added to `path-aim` and `heading-grid`, untouched old rotation-noise
+  defaults move to the new values, administrator overrides are preserved.
+* 106 tests: regressions for bridge walks with heading quiver across the old bin boundary, monotonic
+  mouse sweeps, steering-jitter firing, plus all replay fixtures and the legitimate-suite recordings
+  (0 strikes).
+
 ## 1.2.3
 
 * Real Baritone tree chopping and stationary mining were missed (a single chosen tree produced no

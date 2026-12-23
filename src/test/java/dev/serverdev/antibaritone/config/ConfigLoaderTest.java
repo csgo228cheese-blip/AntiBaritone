@@ -20,13 +20,21 @@ class ConfigLoaderTest {
         assertEquals(defaults.scoring().alertThreshold(), config.scoring().alertThreshold(), 1e-9);
         assertEquals(defaults.families().blockAim().requiredTargets(), config.families().blockAim().requiredTargets());
         assertEquals(defaults.evaluation().intervalTicks(), config.evaluation().intervalTicks());
-        assertEquals(4, config.configVersion());
+        assertEquals(5, config.configVersion());
         assertEquals(10, config.families().pathAim().minTargets());
         assertEquals(0.90, config.families().pathAim().minRatio(), 1e-9);
         assertEquals(120, config.families().pathAim().maxSpanTicks());
         assertEquals(120, config.families().headingGrid().maxSpanTicks());
         assertEquals(0.25, config.families().blockAim().minPrecisionRatio(), 1e-9);
         assertEquals(1, config.families().traversePitch().requiredTargets());
+        assertEquals(0.25, config.families().pathAim().minHeadingDeltaSdDeg(), 1e-9);
+        assertEquals(-0.20, config.families().pathAim().maxHeadingAccelLag1(), 1e-9);
+        assertEquals(5, config.families().pathAim().minHeadingReversals());
+        assertEquals(0.25, config.families().headingGrid().minHeadingDeltaSdDeg(), 1e-9);
+        assertEquals(-0.20, config.families().headingGrid().maxHeadingAccelLag1(), 1e-9);
+        assertEquals(5, config.families().headingGrid().minHeadingReversals());
+        assertEquals(0.35, config.families().rotationNoise().minSdDeg(), 1e-9);
+        assertEquals(-0.20, config.families().rotationNoise().maxLag1Autocorrelation(), 1e-9);
         assertTrue(config.families().pitchLock().enabled());
         assertEquals(2, config.families().pitchLock().requiredTargets());
         assertEquals(3, config.families().pitchLock().requiredTraverseTargets());
@@ -128,7 +136,7 @@ class ConfigLoaderTest {
                   high-confidence-families: [block-aim]
                 """));
         assertTrue(ConfigMigrations.migrate(yaml));
-        assertEquals(4, yaml.getInt("config-version"));
+        assertEquals(5, yaml.getInt("config-version"));
         assertEquals(0.90, yaml.getDouble("families.path-aim.min-ratio"), 1e-9);
         assertEquals(10, yaml.getInt("families.path-aim.min-targets"));
         assertEquals(120, yaml.getInt("families.path-aim.max-span-ticks"));
@@ -166,7 +174,7 @@ class ConfigLoaderTest {
             assertEquals(120, reread.getInt("families.path-aim.max-span-ticks"));
             assertEquals(120, reread.getInt("families.heading-grid.max-span-ticks"));
             assertEquals(0.25, reread.getDouble("families.block-aim.min-precision-ratio"), 1e-9);
-            assertEquals(4, reread.getInt("config-version"));
+            assertEquals(5, reread.getInt("config-version"));
             assertTrue(reread.getBoolean("families.pitch-lock.enabled"));
             assertEquals(2, reread.getInt("families.pitch-lock.required-targets"));
         } finally {
@@ -189,7 +197,7 @@ class ConfigLoaderTest {
         assertEquals(0.88, yaml.getDouble("families.path-aim.min-ratio"), 1e-9);
         assertEquals(5, yaml.getInt("families.path-aim.min-targets"));
         assertEquals(List.of("rotation-noise"), yaml.getStringList("scoring.supporting-families"));
-        assertEquals(4, yaml.getInt("config-version"));
+        assertEquals(5, yaml.getInt("config-version"));
     }
 
     @Test
@@ -203,7 +211,7 @@ class ConfigLoaderTest {
                     max-span-ticks: 90
                 """));
         assertTrue(ConfigMigrations.migrate(yaml));
-        assertEquals(4, yaml.getInt("config-version"));
+        assertEquals(5, yaml.getInt("config-version"));
         assertEquals(0.4, yaml.getDouble("families.block-aim.min-precision-ratio"), 1e-9);
         assertEquals(90, yaml.getInt("families.path-aim.max-span-ticks"));
         assertEquals(120, yaml.getInt("families.heading-grid.max-span-ticks"));
@@ -222,7 +230,7 @@ class ConfigLoaderTest {
                   high-confidence-families: [block-aim, placement-aim, traverse-pitch, path-aim]
                 """));
         assertTrue(ConfigMigrations.migrate(yaml));
-        assertEquals(4, yaml.getInt("config-version"));
+        assertEquals(5, yaml.getInt("config-version"));
         assertEquals(1, yaml.getInt("families.traverse-pitch.required-targets"));
         assertEquals(10000L, yaml.getLong("families.traverse-pitch.cooldown-millis"));
         assertTrue(yaml.getBoolean("families.pitch-lock.enabled"));
@@ -243,9 +251,56 @@ class ConfigLoaderTest {
                   high-confidence-families: [block-aim]
                 """));
         assertTrue(ConfigMigrations.migrate(yaml));
-        assertEquals(4, yaml.getInt("config-version"));
+        assertEquals(5, yaml.getInt("config-version"));
         assertEquals(4, yaml.getInt("families.traverse-pitch.required-targets"));
         assertEquals(List.of("block-aim"), yaml.getStringList("scoring.high-confidence-families"));
+    }
+
+    @Test
+    void migratesVersionFourConfigFromBinCountersToSteeringJitter() {
+        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader("""
+                config-version: 4
+                families:
+                  path-aim:
+                    min-heading-bins: 2
+                    min-ratio: 0.95
+                  heading-grid:
+                    min-heading-bins: 2
+                  rotation-noise:
+                    min-sd-deg: 3.0
+                    max-lag1-autocorrelation: -0.25
+                """));
+        assertTrue(ConfigMigrations.migrate(yaml));
+        assertEquals(5, yaml.getInt("config-version"));
+        assertFalse(yaml.contains("families.path-aim.min-heading-bins"));
+        assertFalse(yaml.contains("families.heading-grid.min-heading-bins"));
+        assertEquals(0.95, yaml.getDouble("families.path-aim.min-ratio"), 1e-9);
+        assertEquals(0.25, yaml.getDouble("families.path-aim.min-heading-delta-sd-deg"), 1e-9);
+        assertEquals(-0.20, yaml.getDouble("families.path-aim.max-heading-accel-lag1"), 1e-9);
+        assertEquals(5, yaml.getInt("families.path-aim.min-heading-reversals"));
+        assertEquals(0.25, yaml.getDouble("families.heading-grid.min-heading-delta-sd-deg"), 1e-9);
+        assertEquals(-0.20, yaml.getDouble("families.heading-grid.max-heading-accel-lag1"), 1e-9);
+        assertEquals(5, yaml.getInt("families.heading-grid.min-heading-reversals"));
+        assertEquals(0.35, yaml.getDouble("families.rotation-noise.min-sd-deg"), 1e-9);
+        assertEquals(-0.20, yaml.getDouble("families.rotation-noise.max-lag1-autocorrelation"), 1e-9);
+        assertFalse(ConfigMigrations.migrate(yaml));
+    }
+
+    @Test
+    void versionFourMigrationKeepsAdministratorJitterOverrides() {
+        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader("""
+                config-version: 4
+                families:
+                  path-aim:
+                    min-heading-delta-sd-deg: 0.40
+                  rotation-noise:
+                    min-sd-deg: 2.5
+                    max-lag1-autocorrelation: -0.40
+                """));
+        assertTrue(ConfigMigrations.migrate(yaml));
+        assertEquals(0.40, yaml.getDouble("families.path-aim.min-heading-delta-sd-deg"), 1e-9);
+        assertEquals(2.5, yaml.getDouble("families.rotation-noise.min-sd-deg"), 1e-9);
+        assertEquals(-0.40, yaml.getDouble("families.rotation-noise.max-lag1-autocorrelation"), 1e-9);
     }
 
     @Test

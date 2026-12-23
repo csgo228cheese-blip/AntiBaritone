@@ -116,25 +116,43 @@ chooses movement input relative to that heading, so the velocity vector passes t
 only hits centres by coincidence and does not re-aim after a turn.
 
 The detector samples every moving position packet, measures the perpendicular distance from the
-velocity line to nearby block centres (≤ 0.12 blocks, 0.05–6 blocks ahead) and keeps a rolling window of
-60 moving ticks. It fires when at least **90%** of the window is aimed at a centre, at least **10
-distinct** centres are visited **inside the same 60-tick window**, and 8 blocks of travel are covered
-with the heading spanning at least 2 of the eight 45° bins. Real Baritone `#goto` captures stay at
-95–100% and 12–25 distinct centres per window; an ordinary straight human walk peaks around 85% and
-7 centres (its line can pass near lattice centres by coincidence, but it does not re-aim at a new node
-every block). A player boxed in on both sides of one axis (one-block corridor) is skipped for this
-family. Like `heading-grid`, it requires the 60 moving samples to span at most `max-span-ticks`
-(default 120) and is cleared while the player is placing ordinary blocks, so intermittent building and
-place-and-walk construction do not accumulate into a pathfinding strike.
+velocity line to nearby block centres (≤ 0.12 blocks, 0.05-6 blocks ahead; the nearest centre ahead is
+used so collinear centres no longer churn the target count) and keeps a rolling window of 60 moving
+ticks. It fires when at least **90%** of the window is aimed at a centre, at least **10 distinct**
+centres are visited **inside the same 60-tick window**, 8 blocks of travel are covered, **and the
+velocity heading shows Baritone's steering micro-jitter** (see below).
+
+The jitter gate replaces the old 45°-bin counter. Bins had boundaries exactly on the 45° multiples,
+so a human holding W along an axis-aligned bridge/road at a block-centre line crossed the boundary
+with a ±0.05° mouse quiver, produced 100% centre hits and two bins, and was flagged as pathfinding.
+The gate instead measures how the velocity heading moves:
+
+* per-tick heading-change standard deviation ≥ `min-heading-delta-sd-deg` (0.25°),
+* at least `min-heading-reversals` (5) sign reversals of the heading change,
+* lag-1 autocorrelation of the heading acceleration (second difference) ≤ `max-heading-accel-lag1`
+  (-0.20), the white-noise shape of Baritone re-choosing its discrete movement input every tick.
+
+Real `#goto` captures (default, `freeLook=false`, `antiCheatCompatibility=false`, high jitter) pass
+this gate in 97-100% of windows; the velocity heading wobbles by 0.3-0.6° per tick. A human holding a
+key has zero heading change; a human steering the mouse turns smoothly (positive acceleration
+autocorrelation and few sign reversals); a sprint jump is a single monotonic turn. A player boxed in on
+both sides of one axis (one-block corridor) is skipped. Like `heading-grid`, it requires the 60 moving
+samples to span at most `max-span-ticks` (default 120) and is cleared while the player is placing
+ordinary blocks.
+
+With `randomLooking113 = 0` and `randomLooking = 0` a straight flat line has no camera or heading
+jitter and is geometrically identical to a human sprinting on a bridge centreline; that shape is
+intentionally not flagged by the movement families.
 
 ## `rotation-noise` — white-noise aim while moving
 
-Baritone draws an independent `randomLooking`/`randomLooking113` offset every tick. The yaw deltas are
-then differences of independent uniform variables: large amplitude and a clearly negative lag-1
-autocorrelation. A human mouse path is smooth (positive autocorrelation) even when the hand trembles.
-The family samples yaw deltas only while the player is moving, keeps the last 100 deltas and fires when
-the standard deviation is at least 3° and the lag-1 autocorrelation is at most -0.25. Raising the jitter
-to escape the aim families makes this signal stronger.
+Baritone draws an independent `randomLooking`/`randomLooking113` offset every tick. At the default
+`randomLooking113 = 2` this is about ±1° of yaw, so the yaw deltas are differences of independent
+uniform variables with a standard deviation of roughly 0.8-1.0° and a negative lag-1 autocorrelation of
+about -0.3…-0.4. The family samples yaw deltas only while the player is moving, keeps the last 100
+deltas and fires when the standard deviation is at least 0.35° and the lag-1 autocorrelation is at most
+-0.20. A human holding a key sends no rotation packets at all; a human turning the mouse produces
+smooth deltas with positive autocorrelation. Raising the jitter makes the signal stronger.
 
 ## `heading-grid` — movement quantised to the 45-degree path grid
 
@@ -145,9 +163,11 @@ within a fraction of a degree of a 45° multiple. A human camera produces arbitr
 
 The detector measures the world-space heading of every moving position sample and keeps a rolling window
 of 60 moving ticks. It fires when at least 72 % of the window is within 0.6° of a 45° multiple, the
-heading spans at least 2 of the eight 45° bins and the player covered at least 8 blocks. Two bins exclude
-ordinary straight corridor walking; a player boxed in on both sides of one axis (one-block corridor) is
-skipped altogether because collision forces the centring there.
+player covered at least 8 blocks **and the velocity heading carries the same white-noise steering
+micro-jitter as `path-aim`** (heading-delta sd ≥ 0.25°, ≥ 5 sign reversals, acceleration lag-1 ≤ -0.20).
+Grid alignment alone is not enough: a human walking along an axis-aligned bridge or road is also on the
+grid. A player boxed in on both sides of one axis (one-block corridor) is skipped altogether because
+collision forces the centring there.
 
 Block collision also zeroes the velocity component into a wall, so a player brushing along a wall moves
 exactly along a cardinal direction (0/90/180/270°) with no automation at all. Samples that are
@@ -189,7 +209,7 @@ This family uses positions only, so it is independent of `randomLooking`, `freeL
 | Setting | Effect |
 |---|---|
 | `randomLooking` > 0.2 | pitch jitter defeats tight pitch tolerances; the other families still work |
-| `randomLooking113` = 0 | removes the yaw noise; the centre aim becomes tighter, not looser |
+| `randomLooking113` = 0 | removes yaw noise and heading flutter; a straight flat line becomes indistinguishable from a human sprinting along a bridge centreline and is not flagged by movement families |
 | `remainWithExistingLookDirection = false` | Baritone snaps to the centre more often (easier to catch) |
 | `allowSwimming`, elytra | those states are skipped (different eye height/steering) |
 | Bedrock clients | excluded: their rotations are not mouse-quantised |

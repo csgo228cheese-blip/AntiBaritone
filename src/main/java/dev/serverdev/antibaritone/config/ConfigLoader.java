@@ -126,7 +126,9 @@ public final class ConfigLoader {
                 intVal(hg, "min-ticks", dHg.minTicks(), 10, 10_000),
                 doubleVal(hg, "min-ratio", dHg.minRatio(), 0.1, 1.0),
                 doubleVal(hg, "heading-tolerance-deg", dHg.headingToleranceDeg(), 0.05, 10.0),
-                intVal(hg, "min-heading-bins", dHg.minHeadingBins(), 1, 8),
+                doubleVal(hg, "min-heading-delta-sd-deg", dHg.minHeadingDeltaSdDeg(), 0.01, 30.0),
+                doubleVal(hg, "max-heading-accel-lag1", dHg.maxHeadingAccelLag1(), -1.0, 1.0),
+                intVal(hg, "min-heading-reversals", dHg.minHeadingReversals(), 0, 1000),
                 doubleVal(hg, "min-moving-distance", dHg.minMovingDistance(), 1.0, 200.0),
                 intVal(hg, "max-span-ticks", dHg.maxSpanTicks(), 10, 10_000),
                 longVal(hg, "cooldown-millis", dHg.cooldownMillis(), 1000, 600_000)
@@ -138,7 +140,7 @@ public final class ConfigLoader {
                 boolVal(rn, "enabled", dRn.enabled()),
                 doubleVal(rn, "weight", dRn.weight(), 0.0, 100.0),
                 intVal(rn, "min-samples", dRn.minSamples(), 16, 10_000),
-                doubleVal(rn, "min-sd-deg", dRn.minSdDeg(), 0.5, 90.0),
+                doubleVal(rn, "min-sd-deg", dRn.minSdDeg(), 0.05, 90.0),
                 doubleVal(rn, "max-lag1-autocorrelation", dRn.maxLag1Autocorrelation(), -1.0, 1.0),
                 longVal(rn, "cooldown-millis", dRn.cooldownMillis(), 1000, 600_000)
         );
@@ -154,7 +156,9 @@ public final class ConfigLoader {
                 doubleVal(pa2, "max-look-distance", dPath.maxLookDistance(), 1.5, 12.0),
                 intVal(pa2, "min-targets", dPath.minTargets(), 1, 100),
                 doubleVal(pa2, "min-ratio", dPath.minRatio(), 0.1, 1.0),
-                intVal(pa2, "min-heading-bins", dPath.minHeadingBins(), 1, 8),
+                doubleVal(pa2, "min-heading-delta-sd-deg", dPath.minHeadingDeltaSdDeg(), 0.01, 30.0),
+                doubleVal(pa2, "max-heading-accel-lag1", dPath.maxHeadingAccelLag1(), -1.0, 1.0),
+                intVal(pa2, "min-heading-reversals", dPath.minHeadingReversals(), 0, 1000),
                 intVal(pa2, "max-span-ticks", dPath.maxSpanTicks(), 10, 10_000),
                 longVal(pa2, "cooldown-millis", dPath.cooldownMillis(), 1000, 600_000)
         );

@@ -3,6 +3,7 @@ package dev.serverdev.antibaritone.detect.family;
 import dev.serverdev.antibaritone.config.AntiBaritoneConfig;
 import dev.serverdev.antibaritone.detect.EvalContext;
 import dev.serverdev.antibaritone.detect.Family;
+import dev.serverdev.antibaritone.detect.HeadingJitter;
 import dev.serverdev.antibaritone.session.PositionSample;
 
 /**
@@ -11,10 +12,10 @@ import dev.serverdev.antibaritone.session.PositionSample;
  * <p>Baritone's path is eight-connected, so the direction to the next node centre is a multiple of
  * 45 degrees; the movement input is then chosen relative to a yaw that is itself snapped to a 45-degree
  * offset of that direction. The resulting velocity heading is therefore within a fraction of a degree of
- * a 45-degree multiple, while a human camera produces arbitrary headings. Unlike the aim-based families
- * this signal does not depend on {@code randomLooking}, {@code freeLook} or
- * {@code antiCheatCompatibility}: it is measured from positions only. A window must also span several
- * 45-degree bins so ordinary straight walking/tunnel walking does not qualify.</p>
+ * a 45-degree multiple, while a human camera produces arbitrary headings. Grid alignment alone is not
+ * enough because a human walking along an axis-aligned bridge is also on the grid; the window must also
+ * show the steering micro-jitter of Baritone's per-tick movement input (see {@link HeadingJitter}).
+ * Wall-slide collision and ordinary placement suppression are handled separately.</p>
  */
 public final class HeadingGridFamily implements Family {
 
@@ -27,6 +28,7 @@ public final class HeadingGridFamily implements Family {
     private static final double AXIS_EPSILON = 1.0E-6;
 
     private final PositionSample current = new PositionSample();
+    private final HeadingJitter headingJitter = new HeadingJitter();
 
     private long lastPositionSeq = -1L;
     private boolean hasPrevious;
@@ -35,7 +37,7 @@ public final class HeadingGridFamily implements Family {
     private int previousTick;
 
     private boolean[] quantised = new boolean[0];
-    private int[] bins = new int[0];
+    private double[] headings = new double[0];
     private double[] distances = new double[0];
     private int[] ticks = new int[0];
     private int capacity;
@@ -118,14 +120,12 @@ public final class HeadingGridFamily implements Family {
         double deviation = angularDistanceToGrid(heading);
         boolean onGrid = deviation <= cfg.headingToleranceDeg()
                 && !isWallSlide(ctx, current.x(), current.y(), current.z(), dx, dz);
-        int bin = (int) Math.floor(((heading + 180.0) % 360.0) / 45.0);
-        bin = Math.max(0, Math.min(7, bin));
 
         if (count == capacity) {
             removeOldest();
         }
         quantised[cursor] = onGrid;
-        bins[cursor] = bin;
+        headings[cursor] = heading;
         distances[cursor] = distance;
         ticks[cursor] = current.tick();
         if (onGrid) {
@@ -141,13 +141,13 @@ public final class HeadingGridFamily implements Family {
         }
         if (count == capacity && ctx.nowNano() >= nextEligibleNano) {
             double ratio = quantisedCount / (double) capacity;
-            int usedBins = countUsedBins();
-            if (ratio >= cfg.minRatio() && usedBins >= cfg.minHeadingBins()
-                    && distanceSum >= cfg.minMovingDistance()) {
+            if (ratio >= cfg.minRatio() && distanceSum >= cfg.minMovingDistance()
+                    && headingJitter.matches(headings, capacity, cursor, count,
+                    cfg.minHeadingDeltaSdDeg(), cfg.maxHeadingAccelLag1(), cfg.minHeadingReversals())) {
                 fired++;
                 ctx.strike(ID, cfg.weight(), String.format(java.util.Locale.ROOT,
-                        "%.0f%% of %d moving ticks on the 45-degree path grid across %d headings",
-                        ratio * 100.0, capacity, usedBins));
+                        "%.0f%% of %d moving ticks on the 45-degree path grid",
+                        ratio * 100.0, capacity));
                 clearWindow();
                 nextEligibleNano = ctx.nowNano() + cfg.cooldownMillis() * 1_000_000L;
             }
@@ -161,22 +161,8 @@ public final class HeadingGridFamily implements Family {
         distanceSum -= distances[cursor];
         quantised[cursor] = false;
         distances[cursor] = 0.0;
-        bins[cursor] = 0;
+        headings[cursor] = 0.0;
         count--;
-    }
-
-    private int countUsedBins() {
-        boolean[] used = new boolean[8];
-        int usedCount = 0;
-        for (int i = 0; i < count; i++) {
-            int slot = (cursor - 1 - i + capacity) % capacity;
-            int bin = bins[slot];
-            if (bin >= 0 && bin < 8 && !used[bin]) {
-                used[bin] = true;
-                usedCount++;
-            }
-        }
-        return usedCount;
     }
 
     private static double angularDistanceToGrid(double heading) {
@@ -248,7 +234,7 @@ public final class HeadingGridFamily implements Family {
         }
         capacity = wanted;
         quantised = new boolean[capacity];
-        bins = new int[capacity];
+        headings = new double[capacity];
         distances = new double[capacity];
         ticks = new int[capacity];
         cursor = 0;
@@ -259,7 +245,7 @@ public final class HeadingGridFamily implements Family {
 
     private void clearWindow() {
         java.util.Arrays.fill(quantised, false);
-        java.util.Arrays.fill(bins, 0);
+        java.util.Arrays.fill(headings, 0.0);
         java.util.Arrays.fill(distances, 0.0);
         java.util.Arrays.fill(ticks, 0);
         cursor = 0;

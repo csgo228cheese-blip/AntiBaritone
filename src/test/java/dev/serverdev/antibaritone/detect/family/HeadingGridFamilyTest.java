@@ -9,33 +9,27 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class HeadingGridFamilyTest {
 
+    /** Small deterministic Baritone-style steering wobble (degrees, sums to zero). */
+    private static final double[] JITTER = {0.35, -0.30, -0.20, 0.25, -0.35, 0.30, 0.20, -0.25};
+
     @Test
-    void firesOnEightConnectedPathHeadings() {
+    void firesOnEightConnectedPathHeadingsWithSteeringJitter() {
         HeadingGridFamily family = new HeadingGridFamily();
         Session session = Fixture.session(family);
         long nano = Fixture.BASE_NANO;
         int tick = 1;
-        double x = 0.5;
-        double z = 0.5;
-        // 21 steps of 0.2 blocks along a diagonal, then +X, then -Z: three 45-degree bins.
-        for (int i = 0; i < 21; i++) {
-            x += 0.2;
-            z += 0.2;
-            session.onPosition(x, -60.0, z, nano, tick++, true);
-            family.evaluate(Fixture.context(session, nano));
-            nano += 50_000_000L;
-        }
-        for (int i = 0; i < 21; i++) {
-            x += 0.2;
-            session.onPosition(x, -60.0, z, nano, tick++, true);
-            family.evaluate(Fixture.context(session, nano));
-            nano += 50_000_000L;
-        }
-        for (int i = 0; i < 21; i++) {
-            z -= 0.2;
-            session.onPosition(x, -60.0, z, nano, tick++, true);
-            family.evaluate(Fixture.context(session, nano));
-            nano += 50_000_000L;
+        double[] pos = {0.5, 0.5};
+        session.onPosition(pos[0], -60.0, pos[1], nano, tick++, true);
+        family.evaluate(Fixture.context(session, nano));
+        nano += 50_000_000L;
+        double[] bases = {0.0, 90.0, 180.0};
+        int seq = 0;
+        for (double base : bases) {
+            for (int i = 0; i < 20; i++) {
+                step(session, family, pos, base, seq++, nano, tick, null);
+                nano += 50_000_000L;
+                tick++;
+            }
         }
         assertEquals(1, session.assessment().strikeCount());
     }
@@ -68,12 +62,19 @@ class HeadingGridFamilyTest {
         Session session = Fixture.session(family);
         long nano = Fixture.BASE_NANO;
         int tick = 1;
-        double x = 0.5;
-        double z = 0.5;
-        for (int i = 0; i < 120; i++) {
-            x += (i % 2 == 0) ? 0.2 : 0.0;
-            z += (i % 2 == 0) ? 0.0 : 0.2;
-            session.onPosition(x, -60.0, z, nano, tick++, true);
+        double[] pos = {0.5, 0.5};
+        session.onPosition(pos[0], -60.0, pos[1], nano, tick++, true);
+        var start = Fixture.context(session, nano);
+        start.setConfined(true);
+        family.evaluate(start);
+        nano += 50_000_000L;
+        int seq = 0;
+        for (int i = 0; i < 60; i++) {
+            double base = i % 2 == 0 ? -90.0 : 0.0;
+            double heading = Math.toRadians(base + JITTER[seq++ % JITTER.length]);
+            pos[0] += -Math.sin(heading) * 0.2;
+            pos[1] += Math.cos(heading) * 0.2;
+            session.onPosition(pos[0], -60.0, pos[1], nano, tick++, true);
             var context = Fixture.context(session, nano);
             context.setConfined(true);
             family.evaluate(context);
@@ -94,6 +95,30 @@ class HeadingGridFamilyTest {
             nano += 50_000_000L;
         }
         assertEquals(0, session.assessment().strikeCount());
+    }
+
+    @Test
+    void ignoresStraightBridgeWalkWithHeadingQuiverAcrossTheOldBinBoundary() {
+        HeadingGridFamily family = new HeadingGridFamily();
+        Session session = Fixture.session(family);
+        long nano = Fixture.BASE_NANO;
+        int tick = 1;
+        double[] pos = {0.5, 0.5};
+        session.onPosition(pos[0], -60.0, pos[1], nano, tick++, true);
+        family.evaluate(Fixture.context(session, nano));
+        nano += 50_000_000L;
+        for (int i = 0; i < 80; i++) {
+            // 100% grid-aligned walking with a +-0.05 degree mouse quiver: the old 45-degree
+            // bin counter reported two headings and flagged players on bridges/roads.
+            double heading = Math.toRadians(i % 2 == 0 ? 0.05 : -0.05);
+            pos[0] += -Math.sin(heading) * 0.2;
+            pos[1] += Math.cos(heading) * 0.2;
+            session.onPosition(pos[0], -60.0, pos[1], nano, tick++, true);
+            family.evaluate(Fixture.context(session, nano));
+            nano += 50_000_000L;
+        }
+        assertEquals(0, session.assessment().strikeCount(),
+                "grid alignment alone is not pathfinding; the steering jitter is missing");
     }
 
     @Test
@@ -126,9 +151,7 @@ class HeadingGridFamilyTest {
     void ignoresGridMovementRightAfterAnOrdinaryBlockPlacement() {
         HeadingGridFamily family = new HeadingGridFamily();
         Session session = Fixture.session(family);
-        long nano = Fixture.BASE_NANO;
-        int tick = 1;
-        runFiringPath(session, family, nano, tick, false);
+        runFiringPath(session, family, Fixture.BASE_NANO, false);
         assertEquals(0, session.assessment().strikeCount(),
                 "ordinary block placement must pause movement evidence");
     }
@@ -137,39 +160,9 @@ class HeadingGridFamilyTest {
     void keepsGridMovementEvidenceAfterACanonicalBaritonePlacement() {
         HeadingGridFamily family = new HeadingGridFamily();
         Session session = Fixture.session(family);
-        long nano = Fixture.BASE_NANO;
-        int tick = 1;
-        runFiringPath(session, family, nano, tick, true);
+        runFiringPath(session, family, Fixture.BASE_NANO, true);
         assertEquals(1, session.assessment().strikeCount(),
                 "a canonical placement-aim placement is Baritone's builder and must not suppress");
-    }
-
-    private static void runFiringPath(Session session, HeadingGridFamily family, long nano, int tick,
-                                      boolean canonicalPlacement) {
-        double x = 0.5;
-        double z = 0.5;
-        session.onPosition(x, -60.0, z, nano, tick++, true);
-        family.evaluate(Fixture.context(session, nano, tick));
-        nano += 50_000_000L;
-        for (int i = 0; i < 60; i++) {
-            if (i < 30) {
-                x += 0.2;
-                z += 0.2;
-            } else if (i < 50) {
-                x += 0.2;
-            } else {
-                z -= 0.2;
-            }
-            if (i == 59) {
-                session.notePlaceAction(tick);
-                if (canonicalPlacement) {
-                    session.notePrecisePlacement(tick);
-                }
-            }
-            session.onPosition(x, -60.0, z, nano, tick++, true);
-            family.evaluate(Fixture.context(session, nano, tick));
-            nano += 50_000_000L;
-        }
     }
 
     @Test
@@ -180,14 +173,12 @@ class HeadingGridFamilyTest {
         int tick = 1;
         double x = 0.5;
         double z = 10.3;
-        // Wall block at z = 9 occupies [9, 10]; the player box at z = 10.3 touches its face.
         BlockProbe wall = (bx, by, bz) -> bz == 9;
         session.onPosition(x, -60.0, z, nano, tick++, true);
         var start = Fixture.context(session, nano);
         start.setBlocks(wall);
         family.evaluate(start);
         nano += 50_000_000L;
-        // Sliding back and forth along the wall: exact cardinal headings, two bins, 12 blocks.
         for (int step = 0; step < 60; step++) {
             x += step < 30 ? 0.2 : -0.2;
             session.onPosition(x, -60.0, z, nano, tick++, true);
@@ -201,23 +192,61 @@ class HeadingGridFamilyTest {
     }
 
     @Test
-    void firesOnTheSameGridAlignedMovementInOpenSpace() {
+    void firesOnJitteredGridMovementInOpenSpace() {
         HeadingGridFamily family = new HeadingGridFamily();
         Session session = Fixture.session(family);
         long nano = Fixture.BASE_NANO;
         int tick = 1;
-        double x = 0.5;
-        double z = 10.3;
-        session.onPosition(x, -60.0, z, nano, tick++, true);
+        double[] pos = {0.5, 10.3};
+        session.onPosition(pos[0], -60.0, pos[1], nano, tick++, true);
         family.evaluate(Fixture.context(session, nano));
         nano += 50_000_000L;
+        int seq = 0;
         for (int step = 0; step < 60; step++) {
-            x += step < 30 ? 0.2 : -0.2;
-            session.onPosition(x, -60.0, z, nano, tick++, true);
-            family.evaluate(Fixture.context(session, nano));
+            double base = step < 30 ? -90.0 : 90.0;
+            step(session, family, pos, base, seq++, nano, tick, null);
             nano += 50_000_000L;
+            tick++;
         }
         assertEquals(1, session.assessment().strikeCount(),
-                "the wall guard must be what suppresses the wall-slide case");
+                "the jittered grid-aligned walk in open space is Baritone pathfinding");
+    }
+
+    private static void runFiringPath(Session session, HeadingGridFamily family, long nano,
+                                      boolean canonicalPlacement) {
+        int tick = 1;
+        double[] pos = {0.5, 0.5};
+        session.onPosition(pos[0], -60.0, pos[1], nano, tick++, true);
+        family.evaluate(Fixture.context(session, nano, tick));
+        nano += 50_000_000L;
+        double[] bases = {0.0, 90.0, 180.0};
+        int seq = 0;
+        int sample = 0;
+        for (double base : bases) {
+            for (int i = 0; i < 20; i++) {
+                if (sample == 59) {
+                    session.notePlaceAction(tick);
+                    if (canonicalPlacement) {
+                        session.notePrecisePlacement(tick);
+                    }
+                }
+                step(session, family, pos, base, seq++, nano, tick++, null);
+                nano += 50_000_000L;
+                sample++;
+            }
+        }
+    }
+
+    private static void step(Session session, HeadingGridFamily family, double[] pos, double baseHeadingDeg,
+                             int seq, long nano, int tick, BlockProbe probe) {
+        double heading = Math.toRadians(baseHeadingDeg + JITTER[seq % JITTER.length]);
+        pos[0] += -Math.sin(heading) * 0.2;
+        pos[1] += Math.cos(heading) * 0.2;
+        session.onPosition(pos[0], -60.0, pos[1], nano, tick, true);
+        var context = Fixture.context(session, nano, tick);
+        if (probe != null) {
+            context.setBlocks(probe);
+        }
+        family.evaluate(context);
     }
 }

@@ -35,17 +35,17 @@ runtime with the visibility modules but does not depend on AntiCore:
 mvn clean package
 ```
 
-The plugin is written to `target/AntiBaritone-1.2.3.jar`.
+The plugin is written to `target/AntiBaritone-1.2.4.jar`.
 
 ```bash
 mvn test
 ```
 
-101 unit and regression tests, including replays of captured Baritone and vanilla traffic.
+106 unit and regression tests, including replays of captured Baritone and vanilla traffic.
 
 ## Install
 
-1. Put `packetevents-spigot-2.15.1.jar` and `AntiBaritone-1.2.3.jar` in `plugins/`.
+1. Put `packetevents-spigot-2.15.1.jar` and `AntiBaritone-1.2.4.jar` in `plugins/`.
 2. Restart the server. `plugins/AntiBaritone/config.yml` and `messages.yml` are created on first start.
 3. Give staff `antibaritone.alerts`; the console receives alerts by default.
 4. Optional AntiCheat: install the ServerDev build and add a group with `checks: ["AntiBaritone"]` to
@@ -80,9 +80,9 @@ them into eight independent families:
 | `traverse-pitch` | 1.5 | 26-degree flat-pitch break of the feet block with yaw movement, paired with the head block of the same column (or a one-block-high feet break with air above); one column/break suffices |
 | `pitch-lock` | 1.5 | flat off-centre pitch for a whole break with oscillating yaw: 2 blocks at different heights with the same locked pitch, or 3 blocks at the locked 26-degree pitch |
 | `pitch-leveling` | 0.5 | 8 consecutive 1 degree/tick pitch steps towards `[-20, 10]` (supporting evidence only) |
-| `rotation-noise` | 1.0 | at least 3 degrees of white-noise aim while moving (negative lag-1 autocorrelation), the shape of `randomLooking113` |
-| `heading-grid` | 1.0 | at least 72% of 60 moving ticks within 0.6 degrees of a 45 degree path-grid heading, at least 2 heading bins and 8 blocks; wall slides, ordinary building and paused windows excluded |
-| `path-aim` | 1.5 | at least 90% of 60 moving ticks with the velocity line through block centres, at least 10 distinct centres inside the window, 2 heading bins and 8 blocks; ordinary building and paused windows excluded |
+| `rotation-noise` | 1.0 | at least 0.35 degrees of white-noise aim while moving (negative lag-1 autocorrelation), the shape of `randomLooking113` at default settings |
+| `heading-grid` | 1.0 | at least 72% of 60 moving ticks within 0.6 degrees of a 45 degree path-grid heading, 8 blocks, and white-noise steering micro-jitter (heading-delta sd ≥ 0.25°, ≥ 5 sign reversals, negative acceleration autocorrelation); wall slides, ordinary building, straight human walking and paused windows excluded |
+| `path-aim` | 1.5 | at least 90% of 60 moving ticks with the velocity line through block centres, at least 10 distinct centres, 8 blocks, and the same steering micro-jitter gate; straight human walking on a bridge/road, ordinary building and paused windows excluded |
 
 ### Evidence and guards
 
@@ -117,9 +117,9 @@ See [`docs/DETECTION.md`](docs/DETECTION.md) for the exact formulas and Baritone
 | `families.placement-aim.*` | cursor 0.06, 4 targets | quarter-height placement evidence |
 | `families.traverse-pitch.*` | 26 deg +/- 0.75 deg, 1 column | traverse evidence |
 | `families.pitch-lock.*` | flat 0.10 deg, 2 heights or 3 blocks at 26 deg | locked-pitch mining evidence |
-| `families.path-aim.*` | 90 %, 10 centres, 2 bins, 8 blocks, span 120 ticks | velocity-through-centres evidence |
-| `families.heading-grid.*` | 72 %, 0.6 deg, 2 bins, span 120 ticks | 45 degree path-grid heading evidence (wall slides and ordinary building excluded) |
-| `families.rotation-noise.*` | 3.0 deg, lag-1 -0.25 | white-noise aim evidence |
+| `families.path-aim.*` | 90 %, 10 centres, 8 blocks, jitter 0.25 deg / lag-1 -0.20 / 5 reversals, span 120 ticks | velocity-through-centres + steering-jitter evidence |
+| `families.heading-grid.*` | 72 %, 0.6 deg, 8 blocks, same jitter gate, span 120 ticks | 45 degree path-grid heading + steering-jitter evidence (wall slides, straight walking and ordinary building excluded) |
+| `families.rotation-noise.*` | 0.35 deg, lag-1 -0.20 | white-noise aim evidence (default `randomLooking113` mini-jitter) |
 | `families.pitch-leveling.*` | 8 ticks, 1 deg | nudge evidence (supporting only) |
 | `scoring.alert-threshold` | 1.75 | weighted score for an alert |
 | `scoring.min-families` | 2 | independent non-supporting families required |
@@ -198,7 +198,10 @@ LuckPerms group can grant either the whole admin tree or one command. `antibarit
 * **Bedrock players** are excluded: their rotations are not produced by a Java mouse.
 * **Elytra, swimming, vehicles and creative flight** are skipped by design because the eye model differs.
 * **`randomLooking` above ~0.2** defeats the tight pitch tolerances; `path-aim` and `heading-grid` still
-  fire, and a large `randomLooking113` is caught by `rotation-noise`.
+  fire through the movement micro-jitter, and a large `randomLooking113` is caught by `rotation-noise`.
+* **`randomLooking113 = 0`** removes the yaw noise; on a perfectly straight flat line the movement then
+  matches a human sprinting along a bridge centreline and is intentionally not flagged by the movement
+  families.
 * AntiBaritone reports **automation**, not a specific client: aim-assist mods, macros and other
   pathfinders can trigger the same geometry. Alerts include the evidence detail so staff can judge.
 * No packet is cancelled: the module is detection-only by design.

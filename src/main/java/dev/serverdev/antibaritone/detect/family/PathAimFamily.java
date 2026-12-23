@@ -3,6 +3,7 @@ package dev.serverdev.antibaritone.detect.family;
 import dev.serverdev.antibaritone.config.AntiBaritoneConfig;
 import dev.serverdev.antibaritone.detect.EvalContext;
 import dev.serverdev.antibaritone.detect.Family;
+import dev.serverdev.antibaritone.detect.HeadingJitter;
 import dev.serverdev.antibaritone.session.PositionSample;
 import dev.serverdev.antibaritone.session.Session;
 
@@ -14,11 +15,12 @@ import java.util.Map;
  *
  * <p>Baritone's path executor recomputes the heading to the centre of the next path node every tick,
  * and its movement input is chosen relative to that heading, so the resulting velocity passes through
- * {@code (x + 0.5, z + 0.5)} of the destination block on every moving tick. A human holding a key
- * keeps a constant camera heading: the velocity line only passes through block centres if the camera
- * happens to be aligned, and it does not re-aim at a new centre after a turn. To avoid flagging
- * ordinary tunnel walking, a window is only accepted when the heading actually spans several
- * 45-degree bins.</p>
+ * {@code (x + 0.5, z + 0.5)} of the destination block on every moving tick. A human walking straight
+ * along a bridge centreline can also pass through block centres, so geometry alone is not enough. The
+ * window additionally has to show Baritone's steering micro-jitter (see {@link HeadingJitter}): the
+ * discrete movement input chosen every tick makes the velocity heading wobble with a white-noise
+ * shape, while a human holding a key has a constant heading and a human moving the mouse turns
+ * smoothly.</p>
  */
 public final class PathAimFamily implements Family {
 
@@ -27,6 +29,7 @@ public final class PathAimFamily implements Family {
     private static final double MIN_STEP_DISTANCE = 0.02;
 
     private final PositionSample current = new PositionSample();
+    private final HeadingJitter headingJitter = new HeadingJitter();
 
     private long lastPositionSeq = -1L;
     private boolean hasPrevious;
@@ -36,7 +39,7 @@ public final class PathAimFamily implements Family {
 
     private boolean[] hits = new boolean[0];
     private double[] distances = new double[0];
-    private int[] bins = new int[0];
+    private double[] headings = new double[0];
     private int[] ticks = new int[0];
     private String[] targets = new String[0];
     private final Map<String, Integer> targetCounts = new HashMap<>();
@@ -119,15 +122,13 @@ public final class PathAimFamily implements Family {
         evaluated++;
         double heading = Math.toDegrees(Math.atan2(-dx, dz));
         String target = findTarget(current.x(), current.z(), heading, cfg);
-        int bin = (int) Math.floor(((heading + 180.0) % 360.0) / 45.0);
-        bin = Math.max(0, Math.min(7, bin));
 
         if (count == capacity) {
             removeOldest();
         }
         hits[cursor] = target != null;
         distances[cursor] = distance;
-        bins[cursor] = bin;
+        headings[cursor] = heading;
         ticks[cursor] = current.tick();
         targets[cursor] = target;
         if (target != null) {
@@ -145,9 +146,10 @@ public final class PathAimFamily implements Family {
         if (count == capacity && ctx.nowNano() >= nextEligibleNano) {
             double ratio = hitCount / (double) capacity;
             int distinct = targetCounts.size();
-            int usedBins = countUsedBins();
             if (ratio >= cfg.minRatio() && distinct >= cfg.minTargets()
-                    && distanceSum >= cfg.minMovingDistance() && usedBins >= cfg.minHeadingBins()) {
+                    && distanceSum >= cfg.minMovingDistance()
+                    && headingJitter.matches(headings, capacity, cursor, count,
+                    cfg.minHeadingDeltaSdDeg(), cfg.maxHeadingAccelLag1(), cfg.minHeadingReversals())) {
                 fired++;
                 ctx.strike(ID, cfg.weight(), String.format(java.util.Locale.ROOT,
                         "%.0f%% of %d moving ticks aimed at %d block centres",
@@ -175,23 +177,9 @@ public final class PathAimFamily implements Family {
         distanceSum -= distances[oldestSlot];
         hits[oldestSlot] = false;
         distances[oldestSlot] = 0.0;
-        bins[oldestSlot] = 0;
+        headings[oldestSlot] = 0.0;
         targets[oldestSlot] = null;
         count--;
-    }
-
-    private int countUsedBins() {
-        boolean[] used = new boolean[8];
-        int usedCount = 0;
-        for (int i = 0; i < count; i++) {
-            int slot = (cursor - 1 - i + capacity) % capacity;
-            int bin = bins[slot];
-            if (bin >= 0 && bin < 8 && !used[bin]) {
-                used[bin] = true;
-                usedCount++;
-            }
-        }
-        return usedCount;
     }
 
     private String findTarget(double x, double z, double headingDeg, AntiBaritoneConfig.PathAim cfg) {
@@ -202,7 +190,7 @@ public final class PathAimFamily implements Family {
         int baseZ = (int) Math.floor(z);
         double maxDistance = cfg.maxLookDistance();
         String best = null;
-        double bestPerpendicular = Double.MAX_VALUE;
+        double bestAlong = Double.MAX_VALUE;
         for (int bx = baseX - 2; bx <= baseX + 2; bx++) {
             for (int bz = baseZ - 2; bz <= baseZ + 2; bz++) {
                 double cx = bx + 0.5;
@@ -214,8 +202,8 @@ public final class PathAimFamily implements Family {
                     continue;
                 }
                 double perpendicular = Math.abs(vx * dirZ - vz * dirX);
-                if (perpendicular <= cfg.maxCenterDistance() && perpendicular < bestPerpendicular) {
-                    bestPerpendicular = perpendicular;
+                if (perpendicular <= cfg.maxCenterDistance() && along < bestAlong) {
+                    bestAlong = along;
                     best = bx + ":" + bz;
                 }
             }
@@ -230,7 +218,7 @@ public final class PathAimFamily implements Family {
         capacity = wanted;
         hits = new boolean[capacity];
         distances = new double[capacity];
-        bins = new int[capacity];
+        headings = new double[capacity];
         ticks = new int[capacity];
         targets = new String[capacity];
         targetCounts.clear();
@@ -243,7 +231,7 @@ public final class PathAimFamily implements Family {
     private void clearWindow() {
         java.util.Arrays.fill(hits, false);
         java.util.Arrays.fill(distances, 0.0);
-        java.util.Arrays.fill(bins, 0);
+        java.util.Arrays.fill(headings, 0.0);
         java.util.Arrays.fill(ticks, 0);
         java.util.Arrays.fill(targets, null);
         targetCounts.clear();

@@ -1,6 +1,6 @@
 # AntiBaritone configuration
 # config-version is managed by the plugin. Do not change it manually.
-config-version: 4
+config-version: 5
 
 # Messages locale: en_EN (default) or ru_RU. Uses messages.yml / messages_ru_RU.yml.
 language: en_EN
@@ -141,34 +141,39 @@ families:
     tolerance-deg: 0.35
     cooldown-millis: 15000
 
-  # Movement whose world-space heading is quantised to the 45-degree path grid. Baritone's
-  # eight-connected path and discrete input produce this; a human camera does not.
+  # Movement whose world-space heading is quantised to the 45-degree path grid and wobbles
+  # with Baritone's per-tick steering micro-jitter. A human holding W on a bridge is also
+  # grid-aligned but keeps a constant (or smoothly moving) heading, so the jitter gate is
+  # what separates it from pathfinding.
   heading-grid:
     enabled: true
     weight: 1.0
     min-ticks: 60
     min-ratio: 0.72
     heading-tolerance-deg: 0.6
-    min-heading-bins: 2
+    min-heading-delta-sd-deg: 0.25
+    max-heading-accel-lag1: -0.20
+    min-heading-reversals: 5
     min-moving-distance: 8.0
     # Maximum tick span of the 60 moving samples. Continuous pathfinding covers 60
     # samples in about 60-85 ticks; intermittent building with pauses spans far more.
     max-span-ticks: 120
     cooldown-millis: 15000
 
-  # Per-tick aim noise with the statistical shape of Baritone's humanisation: large amplitude and a
-  # negative lag-1 autocorrelation while the player is moving. A human mouse path is smooth.
+  # Per-tick aim noise with the statistical shape of Baritone's humanisation: randomLooking113
+  # adds ~1 degree of yaw noise at default settings, with a negative lag-1 autocorrelation.
+  # A human mouse path is smooth (positive autocorrelation) or sends no packets at all.
   rotation-noise:
     enabled: true
     weight: 1.0
     min-samples: 100
-    min-sd-deg: 3.0
-    max-lag1-autocorrelation: -0.25
+    min-sd-deg: 0.35
+    max-lag1-autocorrelation: -0.20
     cooldown-millis: 15000
 
-  # Walking whose velocity vector passes through block centres while turning.
-  # Baritone recomputes its heading to the centre of the next path node every
-  # tick; a human holding a key keeps a constant heading instead.
+  # Walking whose velocity vector passes through block centres with Baritone's steering
+  # micro-jitter. A human walking straight along a bridge centreline can also pass through
+  # centres, but keeps a constant or smoothly changing heading; the jitter gate rejects it.
   path-aim:
     enabled: true
     weight: 1.5
@@ -176,14 +181,11 @@ families:
     min-moving-distance: 8.0
     max-center-distance: 0.12
     max-look-distance: 6.0
-    # Distinct block centres inside the same rolling window of moving ticks. A straight
-    # human walk whose line happens to pass near centres stays well below this count;
-    # Baritone aims at a new node centre roughly every block.
     min-targets: 10
-    # Share of moving ticks whose velocity line hits a centre. Baritone keeps this at
-    # 95-100%; ordinary straight walking peaks around 85%.
     min-ratio: 0.90
-    min-heading-bins: 2
+    min-heading-delta-sd-deg: 0.25
+    max-heading-accel-lag1: -0.20
+    min-heading-reversals: 5
     # Maximum tick span of the 60 moving samples (see heading-grid.max-span-ticks).
     max-span-ticks: 120
     cooldown-millis: 15000

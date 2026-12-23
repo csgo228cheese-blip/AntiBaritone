@@ -142,7 +142,9 @@ public record AntiBaritoneConfig(
             int minTicks,
             double minRatio,
             double headingToleranceDeg,
-            int minHeadingBins,
+            double minHeadingDeltaSdDeg,
+            double maxHeadingAccelLag1,
+            int minHeadingReversals,
             double minMovingDistance,
             int maxSpanTicks,
             long cooldownMillis
@@ -158,7 +160,9 @@ public record AntiBaritoneConfig(
             double maxLookDistance,
             int minTargets,
             double minRatio,
-            int minHeadingBins,
+            double minHeadingDeltaSdDeg,
+            double maxHeadingAccelLag1,
+            int minHeadingReversals,
             int maxSpanTicks,
             long cooldownMillis
     ) {
@@ -204,7 +208,7 @@ public record AntiBaritoneConfig(
 
     public static AntiBaritoneConfig defaults() {
         return new AntiBaritoneConfig(
-                4,
+                5,
                 true,
                 new Evaluation(2, 2, 18.0, 250, 2000L,
                         List.of("CREATIVE", "SPECTATOR"), true, true, true, true, true, false),
@@ -214,9 +218,9 @@ public record AntiBaritoneConfig(
                         new TraversePitch(true, 1.5, 26.0, 0.75, 2.5, 5, 0.30, 60_000L, 1, 24, 10_000L),
                         new PitchLock(true, 1.5, 5, 0.10, 2.5, 1, 1.5, 0.5, 0.05, 60_000L, 2, 3, 26.0, 0.75, 10_000L),
                         new PitchLeveling(true, 0.5, 8, -20.0, 10.0, 0.35, 15_000L),
-                        new HeadingGrid(true, 1.0, 60, 0.72, 0.6, 2, 8.0, 120, 15_000L),
-                        new RotationNoise(true, 1.0, 100, 3.0, -0.25, 15_000L),
-                        new PathAim(true, 1.5, 60, 8.0, 0.12, 6.0, 10, 0.90, 2, 120, 15_000L)
+                        new HeadingGrid(true, 1.0, 60, 0.72, 0.6, 0.25, -0.20, 5, 8.0, 120, 15_000L),
+                        new RotationNoise(true, 1.0, 100, 0.35, -0.20, 15_000L),
+                        new PathAim(true, 1.5, 60, 8.0, 0.12, 6.0, 10, 0.90, 0.25, -0.20, 5, 120, 15_000L)
                 ),
                 new Scoring(1.75, 2,
                         List.of("block-aim", "placement-aim", "traverse-pitch", "pitch-lock", "path-aim"),

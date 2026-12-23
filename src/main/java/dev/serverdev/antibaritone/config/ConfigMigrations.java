@@ -11,7 +11,12 @@ import java.util.List;
  */
 public final class ConfigMigrations {
 
-    public static final int CURRENT_VERSION = 4;
+    public static final int CURRENT_VERSION = 5;
+
+    private static final double OLD_ROTATION_NOISE_MIN_SD = 3.0;
+    private static final double NEW_ROTATION_NOISE_MIN_SD = 0.35;
+    private static final double OLD_ROTATION_NOISE_MAX_LAG1 = -0.25;
+    private static final double NEW_ROTATION_NOISE_MAX_LAG1 = -0.20;
 
     private static final double OLD_PATH_MIN_RATIO = 0.85;
     private static final double NEW_PATH_MIN_RATIO = 0.90;
@@ -50,7 +55,38 @@ public final class ConfigMigrations {
             upgradeVersion4(config);
             config.set("config-version", 4);
         }
+        if (version < 5) {
+            upgradeVersion5(config);
+            config.set("config-version", 5);
+        }
         return true;
+    }
+
+    private static void upgradeVersion5(FileConfiguration config) {
+        upgradeMovementJitter(config, "families.heading-grid");
+        upgradeMovementJitter(config, "families.path-aim");
+        String rotationSd = "families.rotation-noise.min-sd-deg";
+        if (hasOwnKey(config, rotationSd)
+                && Math.abs(config.getDouble(rotationSd) - OLD_ROTATION_NOISE_MIN_SD) < 1.0E-9) {
+            config.set(rotationSd, NEW_ROTATION_NOISE_MIN_SD);
+        }
+        String rotationLag = "families.rotation-noise.max-lag1-autocorrelation";
+        if (hasOwnKey(config, rotationLag)
+                && Math.abs(config.getDouble(rotationLag) - OLD_ROTATION_NOISE_MAX_LAG1) < 1.0E-9) {
+            config.set(rotationLag, NEW_ROTATION_NOISE_MAX_LAG1);
+        }
+    }
+
+    private static void upgradeMovementJitter(FileConfiguration config, String section) {
+        // The 45-degree bin counter was replaced by steering jitter: a straight human walk along a
+        // bridge sits on a bin boundary and saltates between two bins without any automation.
+        String bins = section + ".min-heading-bins";
+        if (hasOwnKey(config, bins)) {
+            config.set(bins, null);
+        }
+        setIfAbsent(config, section + ".min-heading-delta-sd-deg", 0.25);
+        setIfAbsent(config, section + ".max-heading-accel-lag1", -0.20);
+        setIfAbsent(config, section + ".min-heading-reversals", 5);
     }
 
     private static void upgradeVersion3(FileConfiguration config) {
